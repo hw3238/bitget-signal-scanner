@@ -149,7 +149,7 @@ export function AuthGate({ auth }: { auth: AccountAuthApi }) {
           </form>
 
           <p className="auth-note">
-            계정에는 <b>닉네임·이메일·거래소 연결 상태</b>만 저장됩니다. 비트겟 API Key·Secret·Passphrase는
+            계정에는 <b>닉네임·이메일·거래소 연결 상태</b>만 저장됩니다. 비트겟·바이낸스 API Key와 Secret은
             기기 밖으로 나가지 않아요.
           </p>
         </div>

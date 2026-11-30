@@ -10,7 +10,7 @@ interface Props {
   height?: number;
   /** 목표가·진입가·손절가 가격 라벨을 차트 오른쪽에 표시 */
   showLabels?: boolean;
-  /** 토스풍 라이트 차트가 기본. dark=true 면 어두운 배경용 팔레트를 쓴다. */
+  /** (호환용) 예전 라이트/다크 팔레트 스위치 — v1.6.0 부터 거래소 테마 변수를 쓰므로 값은 무시된다. */
   dark?: boolean;
 }
 
@@ -19,7 +19,7 @@ interface Props {
  * 상승 빨강(#F04452) · 하락 파랑(#3182F6)만 쓴다. 네온 글로우는 쓰지 않는다.
  * showLabels 면 목표/진입/손절 가격을 오른쪽 라벨로 붙여, 라인과 숫자를 한눈에 맞춘다.
  */
-export function MiniCandles({ candles, signal, height = 116, showLabels = false, dark = false }: Props) {
+export function MiniCandles({ candles, signal, height = 116, showLabels = false }: Props) {
   const rawId = useId();
   const uid = `mc${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
@@ -46,15 +46,15 @@ export function MiniCandles({ candles, signal, height = 116, showLabels = false,
   const bw = (W - padX * 2) / candles.length;
   const bodyW = Math.max(1.6, bw * 0.58);
 
-  /* 한국 증권 앱 팔레트 — 상승 빨강, 하락 파랑 */
-  const up = dark ? '#FF6B7A' : '#F04452';
-  const down = dark ? '#4C8DFF' : '#3182F6';
-  const gridLine = dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(25, 31, 40, 0.06)';
-  const gridVert = dark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(25, 31, 40, 0.035)';
-  const targetColor = dark ? 'rgba(255, 107, 122, 0.8)' : 'rgba(240, 68, 82, 0.55)';
-  const stopColor = dark ? 'rgba(76, 141, 255, 0.8)' : 'rgba(49, 130, 246, 0.55)';
-  const eqColor = dark ? 'rgba(255, 209, 102, 0.7)' : 'rgba(139, 149, 161, 0.6)';
-  const entryColor = dark ? 'rgba(200, 220, 255, 0.3)' : 'rgba(25, 31, 40, 0.22)';
+  /* 거래소 테마 변수 — 상승/롱은 --up(바이낸스 초록·비트겟 민트), 하락/숏은 --down(v1.6.0) */
+  const up = 'var(--up)';
+  const down = 'var(--down)';
+  const gridLine = 'var(--line-soft)';
+  const gridVert = 'var(--line-soft)';
+  const targetColor = 'color-mix(in srgb, var(--up) 62%, transparent)';
+  const stopColor = 'color-mix(in srgb, var(--down) 62%, transparent)';
+  const eqColor = 'color-mix(in srgb, var(--sub) 55%, transparent)';
+  const entryColor = 'var(--line)';
 
   const highlightX = padX + bw * Math.min(signal.detectedIdx, candles.length - 1);
   const highlightW = Math.max(bw * 1.6, 6);
@@ -92,13 +92,13 @@ export function MiniCandles({ candles, signal, height = 116, showLabels = false,
       >
         <defs>
           <linearGradient id={`${uid}-band`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="rgba(49, 130, 246, 0.02)" />
-            <stop offset="50%" stopColor="rgba(49, 130, 246, 0.09)" />
-            <stop offset="100%" stopColor="rgba(49, 130, 246, 0.02)" />
+            <stop offset="0%" stopColor="color-mix(in srgb, var(--accent) 2%, transparent)" />
+            <stop offset="50%" stopColor="color-mix(in srgb, var(--accent) 10%, transparent)" />
+            <stop offset="100%" stopColor="color-mix(in srgb, var(--accent) 2%, transparent)" />
           </linearGradient>
         </defs>
 
-        <rect x={0} y={0} width={W} height={H} fill={dark ? '#111827' : 'transparent'} />
+        <rect x={0} y={0} width={W} height={H} fill="transparent" />
 
         {/* 가로·세로 안내선 */}
         {[0.25, 0.5, 0.75].map((r) => (
@@ -115,7 +115,7 @@ export function MiniCandles({ candles, signal, height = 116, showLabels = false,
           x2={highlightX}
           y1={0}
           y2={H}
-          stroke={dark ? 'rgba(255,255,255,0.22)' : 'rgba(49, 130, 246, 0.35)'}
+          stroke="color-mix(in srgb, var(--accent) 38%, transparent)"
           strokeWidth={1}
           strokeDasharray="3 3"
         />
@@ -189,7 +189,7 @@ export function MiniCandles({ candles, signal, height = 116, showLabels = false,
           cy={y(last.c)}
           r={3.2}
           fill={signal.side === 'long' ? up : down}
-          stroke={dark ? '#111827' : '#FFFFFF'}
+          stroke="var(--card)"
           strokeWidth={1.6}
         />
       </svg>
