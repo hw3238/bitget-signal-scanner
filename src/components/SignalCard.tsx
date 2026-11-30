@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from
 import type { Contract, Signal } from '../engine/types';
 import { assetClass, assetLabel } from '../lib/asset';
 import { copyToClipboard } from '../lib/clipboard';
-import { bitgetFuturesUrl } from '../lib/coinLogo';
-import { openBitgetFutures } from '../lib/native';
+import { binanceTradeUrl, bitgetFuturesUrl } from '../lib/coinLogo';
+import { openBitgetFutures, openExternalUrl } from '../lib/native';
+import { EXCHANGES, type Exchange } from '../lib/exchange';
 import { fmtPct, fmtPrice, fmtRR, fmtSendTime, sideFullLabel, stateLabel, tfLabel } from '../lib/format';
 import { fmtUsdAmount, recommendLeverage } from '../lib/profile';
 import { ACCOUNT_UNLINKED_HINT, fmtUsdtBalance, type AccountBase } from '../lib/account';
@@ -21,6 +22,8 @@ import { ArrowUpRightIcon, CheckIcon, CopyIcon, StarIcon } from './Icons';
 
 interface Props {
   signal: Signal;
+  /** 지금 선택된 거래소 — 바로가기·안내 문구가 거래소에 맞게 바뀐다(v1.6.0) */
+  exchange?: Exchange;
   /** 수동 고정 배율 */
   leverage: number;
   /** 'auto' 면 시그널마다 COTA 추천 배율을 쓴다 */
@@ -50,6 +53,7 @@ interface Props {
 
 export function SignalCard({
   signal,
+  exchange = 'bitget',
   leverage,
   leverageMode = 'manual',
   account,
@@ -117,15 +121,20 @@ export function SignalCard({
     copyTimer.current = window.setTimeout(() => setCopied(null), 1500);
   };
 
-  /** 비트겟 선물 화면을 연다 — 앱에서는 비트겟 안드로이드 앱, 웹에서는 새 탭. 카드의 공유 모달은 열리지 않는다. */
-  const openBitget = () => {
-    void openBitgetFutures(signal.symbol, bitgetFuturesUrl(signal.symbol));
+  const meta = EXCHANGES[exchange];
+  /**
+   * 거래소 선물 화면을 연다 — 비트겟은 앱(비트겟 안드로이드 앱)으로, 바이낸스는 공식 웹으로.
+   * 카드의 공유 모달은 열리지 않는다.
+   */
+  const openExchange = () => {
+    if (exchange === 'bitget') void openBitgetFutures(signal.symbol, bitgetFuturesUrl(signal.symbol));
+    else void openExternalUrl(binanceTradeUrl(signal.symbol));
   };
   const copyProps = (kind: 'entry' | 'qty', text: string, label: string) => ({
     type: 'button' as const,
     className: `copy-btn ${copied === kind ? 'done' : ''}`,
     'aria-label': `${label} 복사`,
-    title: `${label} 복사 — 비트겟 주문 화면에 붙여넣기`,
+    title: `${label} 복사 — ${meta.koName} 주문 화면에 붙여넣기`,
     onClick: (e: MouseEvent) => {
       e.stopPropagation();
       void copyField(kind, text);
@@ -271,7 +280,7 @@ export function SignalCard({
                 onConnectAccount();
               }}
             >
-              비트겟 계좌 연결하기
+              {meta.koName} 계좌 연결하기
             </button>
           )}
         </section>
@@ -325,7 +334,7 @@ export function SignalCard({
               </span>
             )}
             {plan.belowMinNotional && (
-              <span className="cockpit-warn">⚠️ 비트겟 최소 주문 금액 ${minNotionalUsd} 미만</span>
+              <span className="cockpit-warn">⚠️ {meta.koName} 최소 주문 금액 ${minNotionalUsd} 미만</span>
             )}
           </div>
         </section>
@@ -380,15 +389,15 @@ export function SignalCard({
           className="bitget-link"
           onClick={(e) => {
             e.stopPropagation();
-            openBitget();
+            openExchange();
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
           }}
-          aria-label={`${signal.base} 비트겟 선물 바로가기`}
-          title={`비트겟에서 ${signal.base} 선물 거래 열기`}
+          aria-label={`${signal.base} ${meta.koName} 선물 바로가기`}
+          title={`${meta.koName}에서 ${signal.base} 선물 거래 열기`}
         >
-          비트겟 바로가기
+          {meta.koName} 바로가기
           <ArrowUpRightIcon size={12} />
         </button>
         <div className="copy-group">

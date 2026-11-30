@@ -10,6 +10,18 @@
  */
 import type { Signal } from '../src/engine/types';
 import {
+  explainBinanceError,
+  formatBinanceErrorKo,
+  isBinanceAuthError,
+  isBinanceInsufficientError,
+  isBinancePriceTickError,
+  isBinanceRetryableError,
+  isBinanceSizeError,
+  isBinanceSymbolError,
+  isBinanceTpSlError,
+} from '../src/lib/binanceErrors';
+import { readFileSync } from 'node:fs';
+import {
   DEFAULTS,
   LIMITS,
   LIVE_REFRESH_MS,
@@ -62,6 +74,8 @@ import {
   roundToTick,
   signalAgeMin,
   signalKeyOf,
+  sortPlansByWinRate,
+  comparePlanPriority,
   signalReadyAt,
   statusBadge,
   symbolAllowed,
@@ -1371,6 +1385,146 @@ check(
   genie({ config: on, signal: { winRate: 40, winRateBasis: 'bench', strategyExp: 0.1 } }).code === 'winrate',
 );
 check('게이트: 손익비 1.25R 이 기본 기준(1.2R)을 통과', genie({ config: on, signal: { rr: 1.25 } }).allowed);
+
+/* ------------------------------------------------------------------ *
+ * 16) v1.6.0 — 바이낸스 선물 오류 안내 · 네이티브 표와 같은 코드
+ * ------------------------------------------------------------------ */
+const BN_CASES: Array<[string, RegExp]> = [
+  ['-2015', /API Key·Secret|선물\(Futures\) 권한/],
+  ['-2019', /증거금이 부족/],
+  ['-1021', /자동 시간|시각/],
+  ['-1111', /정밀도|호가 단위/],
+  ['-4164', /최소 주문 금액/],
+  ['-1013', /수량|필터/],
+  ['-4028', /레버리지/],
+  ['-4046', /증거금 모드/],
+  ['-2021', /목표가\/손절가|즉시 체결/],
+  ['-2022', /축소 전용/],
+  ['-1121', /없는 종목|감시에서 제외/],
+  ['-1003', /요청이 너무 잦/],
+  ['-4131', /목표가\/손절가/],
+  ['-4400', /포지션 방향/],
+];
+const bnMiss = BN_CASES.filter(([code, re]) => !re.test(explainBinanceError(code, '').text));
+check('바이낸스 한글 오류: 주요 코드 14종이 한글 사유로 번역된다', bnMiss.length === 0, bnMiss.map(([c]) => c).join(', ') || '전 코드 번역');
+const bnFormat = formatBinanceErrorKo(-2019, 'Margin is insufficient.');
+check(
+  '바이낸스 한글 오류: 한글이 먼저, 코드·원문은 뒤 괄호',
+  /^가용 USDT 증거금이 부족/.test(bnFormat) && /코드 -2019/.test(bnFormat) && /원문 Margin is insufficient/.test(bnFormat),
+  bnFormat,
+);
+check(
+  '바이낸스 한글 오류: 모르는 코드도 영문 원문을 남긴다',
+  /바이낸스가 주문을 거절했습니다 — Odd thing/.test(formatBinanceErrorKo(-9999, 'Odd thing')),
+);
+check(
+  '바이낸스 한글 오류: 코드 없이 원문 단서로 분류',
+  /증거금이 부족/.test(explainBinanceError('', 'Margin is insufficient.').text) &&
+    explainBinanceError('', 'Timestamp for this request is outside of the recvWindow.').kind === 'clock',
+);
+check('바이낸스 자동 복구 분류: 증거금·수량·호가·TP/SL·종목·재시도·인증', (() => {
+  return (
+    isBinanceInsufficientError('-2019', '') &&
+    isBinanceSizeError('-4164', '') &&
+    isBinancePriceTickError('-1111', '') &&
+    isBinanceTpSlError('-2021', '') &&
+    isBinanceSymbolError('-1121', '') &&
+    isBinanceRetryableError('-1003', '') &&
+    !isBinanceRetryableError('-2015', '') &&
+    isBinanceAuthError('-2015', '')
+  );
+})());
+
+/* 네이티브 표(BinanceErrors.java)와 같은 코드를 갖는지 — 두 구현이 어긋나면 앱에서만 영문이 보인다 */
+const bnJava = readFileSync('android/app/src/main/java/com/hw3238/bitgetscanner/BinanceErrors.java', 'utf8');
+const javaCodes = [...bnJava.matchAll(/put\("(-?\d+)"/g)].map((m) => m[1]);
+const tsCodes = [...readFileSync('src/lib/binanceErrors.ts', 'utf8').matchAll(/'(\-\d+)':/g)].map((m) => m[1]);
+const missingInJava = tsCodes.filter((c) => !javaCodes.includes(c));
+check(
+  '바이낸스 오류 코드: 웹 표 = 네이티브 표',
+  tsCodes.length >= 35 && missingInJava.length === 0,
+  `웹 ${tsCodes.length} · 네이티브 ${javaCodes.length} · 누락 ${missingInJava.join(',') || '없음'}`,
+);
+check(
+  '바이낸스 클라이언트: 테스트넷/실계좌 주소 · recvWindow · 서명 규격',
+  (() => {
+    const java = readFileSync('android/app/src/main/java/com/hw3238/bitgetscanner/BinanceApi.java', 'utf8');
+    return (
+      java.includes('https://fapi.binance.com') &&
+      java.includes('https://testnet.binancefuture.com') &&
+      java.includes('recvWindow=10000') &&
+      java.includes('X-MBX-APIKEY') &&
+      java.includes('HmacSHA256') &&
+      java.includes('positionSide/dual') &&
+      java.includes('-4046')
+    );
+  })(),
+);
+
+/* ------------------------------------------------------------------ *
+ * 17) v1.6.0 — 승률 우선 진입 정렬 (웹 · 네이티브 같은 규칙)
+ * ------------------------------------------------------------------ */
+
+const mkPlan = (over: Partial<{ winRate: number; exp: number; rr: number; detectedAt: number; key: string }>) => ({
+  winRate: 50,
+  exp: 0.2,
+  rr: 1.5,
+  detectedAt: 1,
+  key: 'k',
+  ...over,
+});
+const sorted = sortPlansByWinRate([
+  mkPlan({ key: 'low', winRate: 41 }),
+  mkPlan({ key: 'high', winRate: 63 }),
+  mkPlan({ key: 'mid', winRate: 52 }),
+]);
+check(
+  '승률 우선: 승률 높은 시그널이 먼저',
+  sorted.map((p) => p.key).join(',') === 'high,mid,low',
+  sorted.map((p) => `${p.key}:${p.winRate}`).join(','),
+);
+check(
+  '승률 우선: 동률이면 기대값(R) 높은 쪽, 그다음 손익비',
+  sortPlansByWinRate([
+    mkPlan({ key: 'a', winRate: 55, exp: 0.2, rr: 2 }),
+    mkPlan({ key: 'b', winRate: 55, exp: 0.4, rr: 1.2 }),
+    mkPlan({ key: 'c', winRate: 55, exp: 0.4, rr: 1.8 }),
+  ]).map((p) => p.key).join(',') === 'c,b,a',
+);
+check(
+  '승률 우선: 완전 동률이면 먼저 감지된 시그널',
+  sortPlansByWinRate([
+    mkPlan({ key: 'new', detectedAt: 300 }),
+    mkPlan({ key: 'old', detectedAt: 100 }),
+  ]).map((p) => p.key).join(',') === 'old,new',
+);
+check('승률 우선: 원본 배열은 그대로(사본 정렬)', (() => {
+  const list = [mkPlan({ key: 'a', winRate: 10 }), mkPlan({ key: 'b', winRate: 90 })];
+  const out = sortPlansByWinRate(list);
+  return list[0].key === 'a' && out[0].key === 'b';
+})());
+const armedPriority = toArmedPlan({ signal: { ...sig(), winRate: 61.5, strategyExp: 0.42 }, plan: capBase, now, ttlMin: 120 });
+check(
+  '감시 항목에 승률·기대값·손익비가 실린다(네이티브 정렬 근거)',
+  armedPriority.winRate === 61.5 && armedPriority.exp === 0.42 && armedPriority.rr === sig().rr,
+  `${armedPriority.winRate}% · ${armedPriority.exp}R · ${armedPriority.rr}R`,
+);
+check(
+  '비교자: 승률 → 기대값 → 손익비 → 감지시각',
+  comparePlanPriority(mkPlan({ winRate: 60 }), mkPlan({ winRate: 50 })) < 0 &&
+    comparePlanPriority(mkPlan({ winRate: 60, exp: 0.5 }), mkPlan({ winRate: 60, exp: 0.1 })) < 0 &&
+    comparePlanPriority(mkPlan({ winRate: 60, exp: 0.5, rr: 2 }), mkPlan({ winRate: 60, exp: 0.5, rr: 1 })) < 0 &&
+    comparePlanPriority(mkPlan({ detectedAt: 5 }), mkPlan({ detectedAt: 9 })) < 0,
+);
+/* 네이티브 서비스도 같은 정렬을 하는지 — 소스에 정렬기가 있고 루프 전에 적용되는지 */
+const serviceSrc = readFileSync('android/app/src/main/java/com/hw3238/bitgetscanner/AutoTradeService.java', 'utf8');
+check(
+  '네이티브 AutoTradeService: 루프 전 승률 우선 정렬',
+  /static JSONArray sortPlansByWinRate\(JSONArray plans\)/.test(serviceSrc) &&
+    /JSONArray plans = sortPlansByWinRate\(AutoTradeStore\.plans\(this\)\)/.test(serviceSrc) &&
+    /optDouble\("winRate"/.test(serviceSrc) &&
+    /optDouble\("exp"/.test(serviceSrc),
+);
 
 console.log('');
 console.log(`자동매매 단위 검증: ${pass}/${pass + fails.length} 통과`);

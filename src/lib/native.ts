@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PlaceOrderParams } from './autotrade';
+import type { Exchange } from './exchange';
 
 interface AppShellPlugin {
   saveImage(options: { base64: string; fileName: string }): Promise<{ uri: string }>;
@@ -50,13 +51,26 @@ interface AppShellPlugin {
     clientOid?: string;
   }): Promise<BitgetOrderResult>;
   /** 24시간 포그라운드 감시 서비스 */
-  autoTradeStart(options: { config: string; plans: string; exitSignals?: string }): Promise<AutoTradeNativeStatus>;
-  autoTradeStop(): Promise<AutoTradeNativeStatus>;
+  autoTradeStart(options: { config: string; plans: string; exitSignals?: string; exchange?: string }): Promise<AutoTradeNativeStatus>;
+  autoTradeStop(options?: { exchange?: string }): Promise<AutoTradeNativeStatus>;
   /** 웹 엔진의 최신 설정·감시 목록·반대 시그널을 서비스에 넘긴다 */
-  autoTradeSync(options: { config: string; plans: string; exitSignals?: string }): Promise<AutoTradeNativeStatus>;
-  autoTradeStatus(): Promise<AutoTradeNativeStatus>;
+  autoTradeSync(options: { config: string; plans: string; exitSignals?: string; exchange?: string }): Promise<AutoTradeNativeStatus>;
+  autoTradeStatus(options?: { exchange?: string }): Promise<AutoTradeNativeStatus>;
   /** 1일 손실 한도 초기화 — 지금 잔고를 다시 조회해 오늘 기준선으로 잡고 잠금을 푼다(v1.5.4) */
-  autoTradeResetDailyLimit(): Promise<AutoTradeNativeStatus & { ok: boolean; dayStartEquity?: number }>;
+  autoTradeResetDailyLimit(options?: { exchange?: string }): Promise<
+    AutoTradeNativeStatus & { ok: boolean; dayStartEquity?: number }
+  >;
+
+  /* ---------------- 🟡 바이낸스 선물 (v1.6.0) ----------------
+   * 비트겟과 같은 결과 모양(BitgetKeyState / BitgetAccount / BitgetPosition)을 돌려준다 —
+   * 화면·훅은 거래소를 몰라도 같은 코드로 그린다. Secret 원문은 여전히 웹뷰로 오지 않는다. */
+  binanceSaveKeys(options: { apiKey: string; secret: string; demo: boolean }): Promise<BitgetKeyState>;
+  binanceHasKeys(): Promise<BitgetKeyState>;
+  binanceClearKeys(): Promise<BitgetKeyState>;
+  binanceTestConnection(): Promise<BitgetAccount>;
+  binanceGetPositions(): Promise<BitgetPositionsResult>;
+  binancePlaceOrder(options: PlaceOrderParams & { leverage: number; holdMode?: string }): Promise<BitgetOrderResult>;
+  binanceClosePosition(options: { symbol: string; holdSide: string; size: string; holdMode?: string; clientOid?: string }): Promise<BitgetOrderResult>;
   addListener(
     eventName: 'autoTradeEvent',
     listener: (data: AutoTradeNativeStatus) => void,
@@ -184,6 +198,8 @@ export interface BitgetOrderResult {
 
 export interface AutoTradeNativeStatus {
   running: boolean;
+  /** 이 상태가 어느 거래소의 것인가 — "bitget" | "binance" (v1.6.0) */
+  exchange?: string;
   /** 서비스가 살아 있는가(포그라운드 알림 표시 중) */
   service?: boolean;
   mode?: 'demo' | 'live';
@@ -492,10 +508,124 @@ export async function bitgetClosePosition(input: {
   }
 }
 
+/* ------------------------------------------------------------------ *
+ * 🏦 거래소 공통 키·계좌·주문 브리지 (v1.6.0)
+ *
+ *  · 비트겟은 v1.5.x 의 `bitget*` 메서드를 그대로 부르고, 바이낸스는 새 `binance*` 메서드를 부른다.
+ *  · 화면·훅은 거래소를 몰라도 같은 결과 모양(BitgetKeyState / BitgetAccount / BitgetPosition)으로 그린다.
+ *  · v1.5.8 이하 APK 에는 `binance*` 가 없다 → 호출이 거절되고 화면은 '앱 업데이트 필요'로 안내한다.
+ *  · Secret 은 어느 쪽도 웹뷰로 내려오지 않는다 — 저장 여부(불리언)와 마스킹만.
+ * ------------------------------------------------------------------ */
+
+export interface SaveExchangeKeysResult extends BitgetKeyState {
+  supported: boolean;
+  error?: string;
+}
+
+export async function saveExchangeKeys(
+  exchange: Exchange,
+  input: { apiKey: string; secret: string; passphrase: string; demo: boolean },
+): Promise<SaveExchangeKeysResult> {
+  if (exchange === 'bitget') return bitgetSaveKeys(input);
+  if (!isNativeApp()) return { supported: false, hasKeys: false, demo: input.demo };
+  if (!input.apiKey.trim() || !input.secret.trim()) {
+    return { supported: true, hasKeys: false, demo: input.demo, error: 'API Key와 Secret Key를 모두 입력해 주세요.' };
+  }
+  try {
+    const res = await AppShell.binanceSaveKeys({ apiKey: input.apiKey, secret: input.secret, demo: input.demo });
+    return { supported: true, ...res };
+  } catch (e) {
+    return { supported: true, hasKeys: false, demo: input.demo, error: errText(e) };
+  }
+}
+
+/** 이 설치본에 해당 거래소 브리지가 있는지 — 구버전 APK 는 false */
+export async function exchangeBridgeAvailable(exchange: Exchange): Promise<boolean> {
+  if (exchange === 'bitget') return bitgetBridgeAvailable();
+  if (!isNativeApp()) return true;
+  try {
+    await AppShell.binanceHasKeys();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function exchangeKeyState(exchange: Exchange): Promise<BitgetKeyState & { supported: boolean }> {
+  if (exchange === 'bitget') return bitgetKeyState();
+  if (!isNativeApp()) return { supported: false, hasKeys: false, demo: true };
+  try {
+    return { supported: true, ...(await AppShell.binanceHasKeys()) };
+  } catch {
+    return { supported: true, hasKeys: false, demo: true };
+  }
+}
+
+export async function clearExchangeKeys(exchange: Exchange): Promise<BitgetKeyState & { supported: boolean }> {
+  if (exchange === 'bitget') return bitgetClearKeys();
+  if (!isNativeApp()) return { supported: false, hasKeys: false, demo: true };
+  try {
+    return { supported: true, ...(await AppShell.binanceClearKeys()) };
+  } catch {
+    return { supported: true, hasKeys: false, demo: true };
+  }
+}
+
+export async function testExchangeConnection(exchange: Exchange): Promise<BitgetAccount | null> {
+  if (exchange === 'bitget') return bitgetTestConnection();
+  if (!isNativeApp()) return null;
+  try {
+    return await AppShell.binanceTestConnection();
+  } catch (e) {
+    return { ok: false, error: errText(e) };
+  }
+}
+
+export async function exchangePositions(exchange: Exchange): Promise<BitgetPositionsResult> {
+  if (exchange === 'bitget') return bitgetPositions();
+  if (!isNativeApp()) return { ok: false, positions: [], error: '앱에서만 조회할 수 있습니다' };
+  try {
+    return await AppShell.binanceGetPositions();
+  } catch (e) {
+    return { ok: false, positions: [], error: errText(e) };
+  }
+}
+
+export async function placeExchangeOrder(
+  exchange: Exchange,
+  params: PlaceOrderParams & { leverage: number; holdMode?: string },
+): Promise<BitgetOrderResult> {
+  if (exchange === 'bitget') return bitgetPlaceOrder(params);
+  if (!isNativeApp()) {
+    return { ok: false, error: '브라우저에서는 실제 주문을 넣을 수 없습니다 (모의 시뮬레이션만)' };
+  }
+  try {
+    return await AppShell.binancePlaceOrder(params);
+  } catch (e) {
+    return { ok: false, error: errText(e) };
+  }
+}
+
+export async function closeExchangePosition(
+  exchange: Exchange,
+  input: { symbol: string; holdSide: string; size: string; holdMode?: string; clientOid?: string },
+): Promise<BitgetOrderResult> {
+  if (exchange === 'bitget') return bitgetClosePosition(input);
+  if (!isNativeApp()) {
+    return { ok: false, error: '브라우저에서는 포지션을 청산할 수 없습니다 (앱에서만 가능)' };
+  }
+  try {
+    return await AppShell.binanceClosePosition(input);
+  } catch (e) {
+    return { ok: false, error: errText(e) };
+  }
+}
+
 export async function autoTradeStart(
   config: unknown,
   plans: unknown,
   exitSignals: unknown = [],
+  exchange: Exchange = 'bitget',
 ): Promise<AutoTradeNativeStatus | null> {
   if (!isNativeApp()) return null;
   try {
@@ -503,18 +633,19 @@ export async function autoTradeStart(
       config: JSON.stringify(config),
       plans: JSON.stringify(plans),
       exitSignals: JSON.stringify(exitSignals),
+      exchange,
     });
   } catch (e) {
-    return { running: false, error: errText(e) };
+    return { running: false, exchange, error: errText(e) };
   }
 }
 
-export async function autoTradeStop(): Promise<AutoTradeNativeStatus | null> {
+export async function autoTradeStop(exchange: Exchange = 'bitget'): Promise<AutoTradeNativeStatus | null> {
   if (!isNativeApp()) return null;
   try {
-    return await AppShell.autoTradeStop();
+    return await AppShell.autoTradeStop({ exchange });
   } catch (e) {
-    return { running: false, error: errText(e) };
+    return { running: false, exchange, error: errText(e) };
   }
 }
 
@@ -522,6 +653,7 @@ export async function autoTradeSync(
   config: unknown,
   plans: unknown,
   exitSignals: unknown = [],
+  exchange: Exchange = 'bitget',
 ): Promise<AutoTradeNativeStatus | null> {
   if (!isNativeApp()) return null;
   try {
@@ -529,28 +661,29 @@ export async function autoTradeSync(
       config: JSON.stringify(config),
       plans: JSON.stringify(plans),
       exitSignals: JSON.stringify(exitSignals),
+      exchange,
     });
   } catch (e) {
-    return { running: false, error: errText(e) };
+    return { running: false, exchange, error: errText(e) };
   }
 }
 
-export async function autoTradeStatus(): Promise<AutoTradeNativeStatus | null> {
+export async function autoTradeStatus(exchange: Exchange = 'bitget'): Promise<AutoTradeNativeStatus | null> {
   if (!isNativeApp()) return null;
   try {
-    return await AppShell.autoTradeStatus();
+    return await AppShell.autoTradeStatus({ exchange });
   } catch {
     return null;
   }
 }
 
 /** 1일 손실 한도 초기화 — 네이티브가 계좌를 새로 조회해 기준선을 다시 잡는다(웹에서 잔고를 넘기지 않는다). */
-export async function autoTradeResetDailyLimit(): Promise<
-  (AutoTradeNativeStatus & { ok: boolean; dayStartEquity?: number; stale?: boolean }) | null
-> {
+export async function autoTradeResetDailyLimit(
+  exchange: Exchange = 'bitget',
+): Promise<(AutoTradeNativeStatus & { ok: boolean; dayStartEquity?: number; stale?: boolean }) | null> {
   if (!isNativeApp()) return null;
   try {
-    return await AppShell.autoTradeResetDailyLimit();
+    return await AppShell.autoTradeResetDailyLimit({ exchange });
   } catch (e) {
     return { running: false, ok: false, error: errText(e) };
   }

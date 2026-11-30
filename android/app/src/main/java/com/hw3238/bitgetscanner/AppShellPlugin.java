@@ -694,8 +694,14 @@ public class AppShellPlugin extends Plugin {
 
     private String errorText(Exception e) {
         if (e instanceof BitgetApi.ApiException) return ((BitgetApi.ApiException) e).friendly();
+        if (e instanceof BinanceApi.ApiException) return ((BinanceApi.ApiException) e).friendly();
         String msg = e.getMessage();
         return msg == null || msg.isEmpty() ? "알 수 없는 오류" : msg;
+    }
+
+    /** 요청이 가리키는 거래소 — 없으면 마지막으로 쓰던 거래소 */
+    private String exchangeOf(PluginCall call) {
+        return AutoTradeStore.normalizeExchange(call.getString("exchange", AutoTradeStore.activeExchange(getContext())));
     }
 
     /** 실패해도 화면이 상태를 그릴 수 있도록 ok:false 로 resolve 한다. */
@@ -748,6 +754,234 @@ public class AppShellPlugin extends Plugin {
             if (e instanceof BitgetApi.ApiException) ret.put("code", ((BitgetApi.ApiException) e).code);
             call.resolve(ret);
         }
+    }
+
+    /* ------------------------------------------------------------------ *
+     * 🟡 바이낸스 (v1.6.0)
+     * ------------------------------------------------------------------ */
+
+    @PluginMethod
+    public void binanceSaveKeys(PluginCall call) {
+        String apiKey = call.getString("apiKey", "");
+        String secret = call.getString("secret", "");
+        boolean demo = call.getBoolean("demo", true);
+        if (apiKey == null || apiKey.trim().isEmpty() || secret == null || secret.trim().isEmpty()) {
+            call.reject("API Key와 Secret Key를 모두 입력해 주세요.");
+            return;
+        }
+        BinanceApi.Keys before = AutoTradeStore.binanceKeys(getContext());
+        boolean changed = before != null && (!before.apiKey.equals(apiKey.trim()) || before.demo != demo);
+        AutoTradeStore.saveKeys(getContext(), AutoTradeStore.BINANCE, apiKey, secret, "", demo);
+        AutoTradeStore.setActiveExchange(getContext(), AutoTradeStore.BINANCE);
+        if (changed) {
+            stopAutoTradeService();
+            AutoTradeStore.savePlans(getContext(), AutoTradeStore.BINANCE, new org.json.JSONArray());
+            AutoTradeStore.clearTraded(getContext(), AutoTradeStore.BINANCE);
+            AutoTradeStore.clearDayBaseline(getContext(), AutoTradeStore.BINANCE);
+            AutoTradeStore.addLog(getContext(), AutoTradeStore.BINANCE, "info",
+                "바이낸스 키가 바뀌어 이전 계좌의 감시 목록·중복 진입 기록·손실 기준선을 비웠습니다.");
+        }
+        AutoTradeStore.addLog(getContext(), AutoTradeStore.BINANCE, "info",
+            "바이낸스 API 키 저장 — " + (demo ? "테스트넷" : "실거래") + " (기기 안에만 저장)");
+        call.resolve(toJsObject(AutoTradeStore.keyState(getContext(), AutoTradeStore.BINANCE)));
+    }
+
+    @PluginMethod
+    public void binanceHasKeys(PluginCall call) {
+        call.resolve(toJsObject(AutoTradeStore.keyState(getContext(), AutoTradeStore.BINANCE)));
+    }
+
+    @PluginMethod
+    public void binanceClearKeys(PluginCall call) {
+        stopAutoTradeService();
+        AutoTradeStore.clearKeys(getContext(), AutoTradeStore.BINANCE);
+        AutoTradeStore.savePlans(getContext(), AutoTradeStore.BINANCE, new org.json.JSONArray());
+        AutoTradeStore.clearTraded(getContext(), AutoTradeStore.BINANCE);
+        AutoTradeStore.clearDayBaseline(getContext(), AutoTradeStore.BINANCE);
+        AutoTradeStore.addLog(getContext(), AutoTradeStore.BINANCE, "info", "바이낸스 API 키 삭제 — 자동매매를 껐습니다.");
+        call.resolve(toJsObject(AutoTradeStore.keyState(getContext(), AutoTradeStore.BINANCE)));
+    }
+
+    @PluginMethod
+    public void binanceTestConnection(PluginCall call) {
+        final BinanceApi.Keys keys = AutoTradeStore.binanceKeys(getContext());
+        if (keys == null) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("error", "바이낸스 API 키가 저장되어 있지 않습니다.");
+            call.resolve(ret);
+            return;
+        }
+        new Thread(() -> resolveBinanceAccount(call, keys)).start();
+    }
+
+    /** 바이낸스 계좌 → 웹이 쓰는 모양(BitgetAccount)으로 */
+    private void resolveBinanceAccount(PluginCall call, BinanceApi.Keys keys) {
+        try {
+            org.json.JSONObject acc = BinanceApi.account(keys);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("demo", keys.demo);
+            ret.put("equity", acc.optDouble("equity", 0));
+            ret.put("available", acc.optDouble("available", 0));
+            ret.put("unrealizedPL", acc.optDouble("unrealizedPL", 0));
+            ret.put("posMode", acc.optString("posMode", "one_way_mode"));
+            ret.put("accountMode", "futures");
+            ret.put("dayStartEquity", AutoTradeStore.dayStartEquity(getContext(), AutoTradeStore.BINANCE));
+            ret.put("dayKey", AutoTradeStore.dayKey(getContext(), AutoTradeStore.BINANCE));
+            double equity = acc.optDouble("equity", 0);
+            if (equity > 0) {
+                AutoTradeStore.setSnapshot(getContext(), AutoTradeStore.BINANCE, System.currentTimeMillis(), equity,
+                    acc.optDouble("available", 0), acc.optDouble("unrealizedPL", 0),
+                    AutoTradeStore.lastPositions(getContext(), AutoTradeStore.BINANCE));
+                String today = AutoTradeStore.todayKst();
+                if (!today.equals(AutoTradeStore.dayKey(getContext(), AutoTradeStore.BINANCE))
+                    || AutoTradeStore.dayStartEquity(getContext(), AutoTradeStore.BINANCE) <= 0) {
+                    AutoTradeStore.setDay(getContext(), AutoTradeStore.BINANCE, today, equity);
+                    AutoTradeStore.setDailyLocked(getContext(), AutoTradeStore.BINANCE, false);
+                    AutoTradeStore.clearTraded(getContext(), AutoTradeStore.BINANCE);
+                }
+            }
+            call.resolve(ret);
+        } catch (Exception e) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("error", errorText(e));
+            if (e instanceof BinanceApi.ApiException) ret.put("code", ((BinanceApi.ApiException) e).code);
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void binanceGetPositions(PluginCall call) {
+        final BinanceApi.Keys keys = AutoTradeStore.binanceKeys(getContext());
+        if (keys == null) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("positions", new org.json.JSONArray());
+            ret.put("error", "바이낸스 API 키가 저장되어 있지 않습니다.");
+            call.resolve(ret);
+            return;
+        }
+        new Thread(() -> {
+            try {
+                org.json.JSONArray positions = BinanceApi.positions(keys);
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("positions", positions);
+                AutoTradeStore.setSnapshot(getContext(), AutoTradeStore.BINANCE, System.currentTimeMillis(),
+                    AutoTradeStore.lastEquity(getContext(), AutoTradeStore.BINANCE),
+                    AutoTradeStore.lastAvailable(getContext(), AutoTradeStore.BINANCE),
+                    AutoTradeStore.lastUnrealized(getContext(), AutoTradeStore.BINANCE),
+                    positions.length());
+                call.resolve(ret);
+            } catch (Exception e) {
+                JSObject ret = new JSObject();
+                ret.put("ok", false);
+                ret.put("positions", new org.json.JSONArray());
+                ret.put("error", errorText(e));
+                call.resolve(ret);
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void binancePlaceOrder(PluginCall call) {
+        final BinanceApi.Keys keys = AutoTradeStore.binanceKeys(getContext());
+        final String symbol = call.getString("symbol", "");
+        if (keys == null) {
+            call.reject("바이낸스 API 키가 연결되지 않았습니다.");
+            return;
+        }
+        if (symbol == null || symbol.isEmpty()) {
+            call.reject("symbol required");
+            return;
+        }
+        final int leverage = Math.max(1, call.getInt("leverage", 1));
+        new Thread(() -> {
+            try {
+                String posMode = BinanceApi.posMode(keys);
+                org.json.JSONObject body = new org.json.JSONObject();
+                body.put("symbol", symbol);
+                body.put("side", call.getString("side", "buy"));
+                body.put("size", call.getString("size", ""));
+                body.put("orderType", call.getString("orderType", "market"));
+                body.put("price", call.getString("price", ""));
+                body.put("clientOid", call.getString("clientOid", ""));
+                body.put("posMode", posMode);
+                body.put("presetStopSurplusPrice", call.getString("presetStopSurplusPrice", ""));
+                body.put("presetStopLossPrice", call.getString("presetStopLossPrice", ""));
+                BinanceApi.setLeverage(keys, symbol, String.valueOf(Math.min(125, leverage)));
+                BinanceApi.setMarginType(keys, symbol);
+                org.json.JSONObject res = BinanceApi.placeOrder(keys, body);
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("orderId", res.optString("orderId", ""));
+                ret.put("clientOid", res.optString("clientOid", ""));
+                org.json.JSONArray recovery = res.optJSONArray("recovery");
+                if (recovery != null && recovery.length() > 0) {
+                    JSArray list = new JSArray();
+                    for (int i = 0; i < recovery.length(); i++) list.put(recovery.optString(i, ""));
+                    ret.put("recovery", list);
+                }
+                call.resolve(ret);
+            } catch (Exception e) {
+                JSObject ret = new JSObject();
+                ret.put("ok", false);
+                ret.put("error", errorText(e));
+                if (e instanceof BinanceApi.ApiException) {
+                    BinanceApi.ApiException api = (BinanceApi.ApiException) e;
+                    ret.put("code", api.code);
+                    ret.put("raw", api.getMessage());
+                    if (!api.recovery.isEmpty()) {
+                        JSArray list = new JSArray();
+                        for (String item : api.recovery) list.put(item);
+                        ret.put("recovery", list);
+                    }
+                }
+                call.resolve(ret);
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void binanceClosePosition(PluginCall call) {
+        final BinanceApi.Keys keys = AutoTradeStore.binanceKeys(getContext());
+        final String symbol = call.getString("symbol", "");
+        final String holdSide = call.getString("holdSide", "long");
+        final String size = call.getString("size", "");
+        final String clientOid = call.getString("clientOid", "");
+        if (keys == null) {
+            call.reject("바이낸스 API 키가 연결되지 않았습니다.");
+            return;
+        }
+        if (symbol == null || symbol.isEmpty()) {
+            call.reject("symbol required");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                String posMode = BinanceApi.posMode(keys);
+                org.json.JSONObject res = BinanceApi.closePosition(keys, symbol, holdSide, size, posMode, null,
+                    clientOid == null || clientOid.isEmpty() ? null : clientOid);
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("orderId", res.optString("orderId", ""));
+                ret.put("clientOid", res.optString("clientOid", ""));
+                ret.put("posMode", posMode);
+                AutoTradeStore.addLog(getContext(), AutoTradeStore.BINANCE, "fill", String.format(Locale.US,
+                    "%s %s %s 청산 주문 — 주문 %s",
+                    AutoTradeStore.isDemo(getContext(), AutoTradeStore.BINANCE) ? "[테스트넷]" : "[실거래]",
+                    symbol, holdSide, res.optString("orderId", res.optString("clientOid", ""))));
+                call.resolve(ret);
+            } catch (Exception e) {
+                JSObject ret = new JSObject();
+                ret.put("ok", false);
+                ret.put("error", errorText(e));
+                if (e instanceof BinanceApi.ApiException) ret.put("code", ((BinanceApi.ApiException) e).code);
+                call.resolve(ret);
+            }
+        }).start();
     }
 
     @PluginMethod
@@ -1032,11 +1266,21 @@ public class AppShellPlugin extends Plugin {
         String config = call.getString("config", "");
         String plans = call.getString("plans", "");
         String exitSignals = call.getString("exitSignals", "");
+        String exchange = exchangeOf(call);
         try {
-            if (config != null && !config.isEmpty()) AutoTradeStore.saveConfig(getContext(), new org.json.JSONObject(config));
-            if (plans != null && !plans.isEmpty()) AutoTradeStore.savePlans(getContext(), new org.json.JSONArray(plans));
+            // 다른 거래소의 감시가 돌고 있으면 먼저 멈춘다 — 한 번에 한 계좌만 본다.
+            if (AutoTradeStore.running(getContext()) && !exchange.equals(AutoTradeStore.runningExchange(getContext()))) {
+                stopAutoTradeService();
+            }
+            AutoTradeStore.setActiveExchange(getContext(), exchange);
+            if (config != null && !config.isEmpty()) {
+                AutoTradeStore.saveConfig(getContext(), exchange, new org.json.JSONObject(config));
+            }
+            if (plans != null && !plans.isEmpty()) {
+                AutoTradeStore.savePlans(getContext(), exchange, new org.json.JSONArray(plans));
+            }
             if (exitSignals != null && !exitSignals.isEmpty()) {
-                AutoTradeStore.saveExitSignals(getContext(), new org.json.JSONArray(exitSignals));
+                AutoTradeStore.saveExitSignals(getContext(), exchange, new org.json.JSONArray(exitSignals));
             }
         } catch (Exception e) {
             call.reject("설정을 읽을 수 없습니다: " + e.getMessage());
@@ -1053,25 +1297,28 @@ public class AppShellPlugin extends Plugin {
                 getContext().startService(intent);
             }
             AutoTradeStore.setRunning(getContext(), true);
-            AutoTradeStore.addLog(getContext(), "info", "자동매매 감시 시작 (" + (AutoTradeStore.isDemo(getContext()) ? "모의투자" : "실거래") + ")");
+            AutoTradeStore.addLog(getContext(), exchange, "info", AutoTradeStore.BINANCE.equals(exchange)
+                ? "자동매매 감시 시작 (바이낸스 · " + (AutoTradeStore.isDemo(getContext(), exchange) ? "테스트넷" : "실거래") + ")"
+                : "자동매매 감시 시작 (" + (AutoTradeStore.isDemo(getContext(), exchange) ? "모의투자" : "실거래") + ")");
         } catch (Exception e) {
             call.reject("감시 서비스를 시작하지 못했습니다: " + e.getMessage());
             return;
         }
-        call.resolve(toJsObject(AutoTradeStore.status(getContext())));
+        call.resolve(toJsObject(AutoTradeStore.status(getContext(), exchange)));
     }
 
     @PluginMethod
     public void autoTradeStop(PluginCall call) {
+        String exchange = exchangeOf(call);
         stopAutoTradeService();
-        org.json.JSONObject config = AutoTradeStore.config(getContext());
+        org.json.JSONObject config = AutoTradeStore.config(getContext(), exchange);
         try {
             config.put("enabled", false);
-            AutoTradeStore.saveConfig(getContext(), config);
+            AutoTradeStore.saveConfig(getContext(), exchange, config);
         } catch (Exception ignored) {
             /* 설정을 못 쓰더라도 서비스는 멈춘다 */
         }
-        call.resolve(toJsObject(AutoTradeStore.status(getContext())));
+        call.resolve(toJsObject(AutoTradeStore.status(getContext(), exchange)));
     }
 
     @PluginMethod
@@ -1079,12 +1326,22 @@ public class AppShellPlugin extends Plugin {
         String config = call.getString("config", "");
         String plans = call.getString("plans", "");
         String exitSignals = call.getString("exitSignals", "");
+        String exchange = exchangeOf(call);
         try {
-            if (config != null && !config.isEmpty()) AutoTradeStore.saveConfig(getContext(), new org.json.JSONObject(config));
-            if (plans != null && !plans.isEmpty()) AutoTradeStore.savePlans(getContext(), new org.json.JSONArray(plans));
+            if (config != null && !config.isEmpty()) {
+                AutoTradeStore.saveConfig(getContext(), exchange, new org.json.JSONObject(config));
+            }
+            if (plans != null && !plans.isEmpty()) {
+                AutoTradeStore.savePlans(getContext(), exchange, new org.json.JSONArray(plans));
+            }
             // 조기 손절 판단용 진행 중 시그널 — 비어 있어도 넘어오면 그대로 반영한다.
             if (exitSignals != null) {
-                AutoTradeStore.saveExitSignals(getContext(), new org.json.JSONArray(exitSignals));
+                AutoTradeStore.saveExitSignals(getContext(), exchange, new org.json.JSONArray(exitSignals));
+            }
+            // 감시가 다른 거래소에서 돌고 있으면 이 거래소로 갈아탄다.
+            if (AutoTradeStore.running(getContext()) && !exchange.equals(AutoTradeStore.runningExchange(getContext()))) {
+                stopAutoTradeService();
+                AutoTradeStore.setActiveExchange(getContext(), exchange);
             }
         } catch (Exception e) {
             call.reject("감시 목록을 저장하지 못했습니다: " + e.getMessage());
@@ -1099,12 +1356,12 @@ public class AppShellPlugin extends Plugin {
                 /* 서비스가 이미 종료됐으면 다음 시작에서 반영된다 */
             }
         }
-        call.resolve(toJsObject(AutoTradeStore.status(getContext())));
+        call.resolve(toJsObject(AutoTradeStore.status(getContext(), exchange)));
     }
 
     @PluginMethod
     public void autoTradeStatus(PluginCall call) {
-        call.resolve(toJsObject(AutoTradeStore.status(getContext())));
+        call.resolve(toJsObject(AutoTradeStore.status(getContext(), exchangeOf(call))));
     }
 
     /**
@@ -1117,12 +1374,15 @@ public class AppShellPlugin extends Plugin {
      */
     @PluginMethod
     public void autoTradeResetDailyLimit(PluginCall call) {
-        final BitgetApi.Keys keys = AutoTradeStore.keys(getContext());
-        if (keys == null) {
+        final String exchange = exchangeOf(call);
+        final BitgetApi.Keys bitget = AutoTradeStore.BINANCE.equals(exchange) ? null : AutoTradeStore.keys(getContext(), exchange);
+        final BinanceApi.Keys binance = AutoTradeStore.BINANCE.equals(exchange) ? AutoTradeStore.binanceKeys(getContext()) : null;
+        if (bitget == null && binance == null) {
             JSObject ret = new JSObject();
             ret.put("ok", false);
             ret.put("running", false);
-            ret.put("error", "API 키가 저장되어 있지 않습니다. 먼저 비트겟 키를 연결해 주세요.");
+            ret.put("exchange", exchange);
+            ret.put("error", "API 키가 저장되어 있지 않습니다. 먼저 " + (AutoTradeStore.BINANCE.equals(exchange) ? "바이낸스" : "비트겟") + " 키를 연결해 주세요.");
             call.resolve(ret);
             return;
         }
@@ -1132,43 +1392,49 @@ public class AppShellPlugin extends Plugin {
             double unrealizedPL = 0;
             String error = null;
             try {
-                org.json.JSONObject acc = BitgetApi.accounts(keys);
+                org.json.JSONObject acc = AutoTradeStore.BINANCE.equals(exchange)
+                        ? BinanceApi.account(binance)
+                        : BitgetApi.accounts(bitget);
                 equity = acc.optDouble("equity", 0);
                 available = acc.optDouble("available", 0);
                 unrealizedPL = acc.optDouble("unrealizedPL", 0);
-                AutoTradeStore.setAccountMode(getContext(), acc.optString("accountMode", BitgetApi.knownMode(keys)));
+                if (!AutoTradeStore.BINANCE.equals(exchange)) {
+                    AutoTradeStore.setAccountMode(getContext(), acc.optString("accountMode", BitgetApi.knownMode(bitget)));
+                }
             } catch (Exception e) {
                 error = errorText(e);
             }
             boolean stale = false;
             if (!(equity > 0)) {
                 // 잔고 조회 실패 — 마지막으로 알던 잔고가 있으면 그것으로 초기화하고 stale 로 알린다.
-                equity = AutoTradeStore.lastEquity(getContext());
-                available = AutoTradeStore.lastAvailable(getContext());
-                unrealizedPL = AutoTradeStore.lastUnrealized(getContext());
+                equity = AutoTradeStore.lastEquity(getContext(), exchange);
+                available = AutoTradeStore.lastAvailable(getContext(), exchange);
+                unrealizedPL = AutoTradeStore.lastUnrealized(getContext(), exchange);
                 stale = equity > 0;
             }
             if (!(equity > 0)) {
                 JSObject ret = new JSObject();
                 ret.put("ok", false);
                 ret.put("running", AutoTradeStore.running(getContext()));
+                ret.put("exchange", exchange);
                 ret.put("error", "계좌 잔고를 불러오지 못해 손실 한도를 초기화하지 못했습니다."
                         + (error == null ? " 연결 상태를 확인해 주세요." : " (" + error + ")"));
                 call.resolve(ret);
                 return;
             }
-            AutoTradeStore.resetDaily(getContext(), equity);
+            AutoTradeStore.resetDaily(getContext(), exchange, equity);
             AutoTradeStore.setSnapshot(
                 getContext(),
+                exchange,
                 System.currentTimeMillis(),
                 equity,
                 available,
                 unrealizedPL,
-                AutoTradeStore.lastPositions(getContext())
+                AutoTradeStore.lastPositions(getContext(), exchange)
             );
-            AutoTradeStore.addLog(getContext(), "info", String.format(Locale.US,
+            AutoTradeStore.addLog(getContext(), exchange, "info", String.format(Locale.US,
                     "1일 손실 한도 초기화 — 기준 equity $%,.2f (일일 손익 0%%부터 다시 계산)", equity));
-            JSObject ret = toJsObject(AutoTradeStore.status(getContext()));
+            JSObject ret = toJsObject(AutoTradeStore.status(getContext(), exchange));
             ret.put("ok", true);
             ret.put("equity", equity);
             ret.put("available", available);

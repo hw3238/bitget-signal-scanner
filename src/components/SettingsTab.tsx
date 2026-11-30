@@ -405,7 +405,8 @@ export function SettingsTab({
         </div>
         <p className="setting-desc block">
           거래소를 바꾸면 이전 거래소의 시그널·급등 목록을 지우고 새 거래소 마켓만 다시 스캔합니다.
-          지금 데이터 출처는 <b>{marketSourceLabel(state.source)}</b>입니다.
+          API 키·자동매매 설정은 거래소별로 따로 저장됩니다. 지금 데이터 출처는{' '}
+          <b>{marketSourceLabel(state.source)}</b>입니다.
         </p>
       </section>
 

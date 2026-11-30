@@ -13,6 +13,8 @@
  *  · role 은 DB RLS 가 지킨다 — 앱은 가입 시 `role:'user'` 만 넣을 수 있고, 관리자 승격은 DB 에서만 가능하다.
  */
 
+import { positionSummariesOf, type PositionSummary } from './accountSync';
+
 export const SUPABASE_URL = 'https://tqizfektekneuuoyxobp.supabase.co';
 /** Publishable(anon) 키 — 공개되어도 되는 키. service_role/secret 키는 프론트엔드에 넣지 않는다. */
 export const SUPABASE_KEY = 'sb_publishable_S7P3QAMsvZxS5fFLURA0Tg_NrtptwWV';
@@ -46,6 +48,7 @@ export interface Profile {
   lastSeenAt: string | null;
 }
 
+
 /** `cota_connections` 한 행 — API 키·시크릿은 이 구조에 존재하지 않는다. */
 export interface ConnectionRow {
   userId: string;
@@ -54,6 +57,10 @@ export interface ConnectionRow {
   apiConnected: boolean;
   autotradeEnabled: boolean;
   accountEquity: number | null;
+  /** 현재 보유 포지션 요약 — `cota_connections.positions_json` (v1.6.0) */
+  positionsJson: PositionSummary[];
+  /** 전체 미실현 손익 합계(USDT) — `cota_connections.unrealized_pnl` */
+  unrealizedPnl: number | null;
   updatedAt: string;
 }
 
@@ -404,7 +411,7 @@ export async function fetchAdminData(
   const [profiles, connections] = await Promise.all([
     restFetch(`/cota_profiles?select=${PROFILE_COLS}&order=created_at.desc`, session),
     restFetch(
-      `/cota_connections?select=user_id,exchange,mode,api_connected,autotrade_enabled,account_equity,updated_at`,
+      `/cota_connections?select=user_id,exchange,mode,api_connected,autotrade_enabled,account_equity,positions_json,unrealized_pnl,updated_at`,
       session,
     ),
   ]);
@@ -418,6 +425,8 @@ export async function fetchAdminData(
     api_connected: boolean;
     autotrade_enabled: boolean;
     account_equity: number | string | null;
+    positions_json?: unknown;
+    unrealized_pnl?: number | string | null;
     updated_at: string;
   }>;
   return {
@@ -429,6 +438,9 @@ export async function fetchAdminData(
       apiConnected: !!c.api_connected,
       autotradeEnabled: !!c.autotrade_enabled,
       accountEquity: c.account_equity === null ? null : Number(c.account_equity),
+      positionsJson: positionSummariesOf((c.positions_json as Parameters<typeof positionSummariesOf>[0]) ?? []),
+      unrealizedPnl:
+        c.unrealized_pnl === null || c.unrealized_pnl === undefined ? null : Number(c.unrealized_pnl),
       updatedAt: c.updated_at,
     })),
   };

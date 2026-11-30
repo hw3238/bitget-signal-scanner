@@ -1,43 +1,127 @@
 /* =========================================================================
    비트겟 시그널 스캐너 — 토스(Toss) / 토스증권 스타일 라이트 금융 UI
-   · 배경 #F2F4F6 · 카드 #FFFFFF · 먹색 #191F28 · 토스 블루 #3182F6
-   · 상승(롱·매수) 빨강 #F04452 · 하락(숏·매도) 파랑 #3182F6
+   · 배경 var(--bg-2) · 카드 #FFFFFF · 먹색 var(--ink) · 토스 블루 var(--accent)
+   · 상승(롱·매수) 빨강 var(--up) · 하락(숏·매도) 파랑 var(--accent)
    · 네온·글로우·그리드 장식 없이 여백과 글자 위계로 읽히게
    ========================================================================= */
 
 :root {
-  --bg: #f2f4f6;
-  --bg-2: #e9ecef;
-  --card: #ffffff;
-  --card-2: #f9fafb;
-  --ink: #191f28;
-  --ink-2: #4e5968;
-  --sub: #8b95a1;
-  --line: #e5e8eb;
-  --line-soft: #f2f4f6;
-  --blue: #3182f6;
-  --blue-2: #1b64da;
-  --blue-soft: #e8f3ff;
-  --up: #f04452;
-  --up-soft: #fdecee;
-  --down: #3182f6;
-  --down-soft: #e8f3ff;
-  --long: #f04452;
-  --long-soft: #fdecee;
-  --short: #3182f6;
-  --short-soft: #e8f3ff;
-  --accent: #3182f6;
-  --accent-soft: #e8f3ff;
-  --amber: #f5a623;
-  --amber-soft: #fff7e6;
-  --green: #12b76a;
-  --green-soft: #edf7f0;
+  /* =====================================================================
+     COTA 거래소별 다크 테마 (v1.6.0)
+     · 기본값 = 비트겟(Bitget) — 딥 옵시디언 + 일렉트릭 시안
+     · [data-exchange="binance"] = 바이낸스(Binance) — 딥 차콜 + 시그니처 골드
+     · 컴포넌트는 색을 직접 쓰지 않고 이 변수만 쓴다(App.tsx 가 html[data-exchange] 를 바꾼다).
+     ===================================================================== */
+  --bg: #090c12;
+  --bg-2: #0f141e;
+  --card: #121824;
+  --card-2: #182030;
+  --ink: #f0f4f8;
+  --ink-2: #b8c4d4;
+  --sub: #7b899e;
+  --line: #232d3f;
+  --line-soft: #1a2331;
+  --blue: #00f0ff;
+  --blue-2: #00d2d3;
+  --blue-soft: rgba(0, 240, 255, 0.13);
+  --up: #00c087;
+  --up-soft: rgba(0, 192, 135, 0.14);
+  --down: #ff4d6a;
+  --down-soft: rgba(255, 77, 106, 0.14);
+  --long: #00c087;
+  --long-soft: rgba(0, 192, 135, 0.14);
+  --short: #ff4d6a;
+  --short-soft: rgba(255, 77, 106, 0.14);
+  --accent: #00f0ff;
+  --accent-2: #00d2d3;
+  --accent-soft: rgba(0, 240, 255, 0.13);
+  --accent-ink: #061217;
+  /* 액센트 채움 위의 글자색 — 골드/시안 모두 어두운 글자가 읽힌다 */
+  --on-accent: #061217;
+  --amber: #ffc15e;
+  --amber-soft: rgba(255, 193, 94, 0.14);
+  --green: #00c087;
+  --green-soft: rgba(0, 192, 135, 0.14);
+  --bar-bg: rgba(9, 12, 18, 0.9);
+  --overlay: rgba(255, 255, 255, 0.07);
   --radius: 20px;
-  --shadow: 0 1px 2px rgba(17, 24, 39, 0.04), 0 10px 24px -18px rgba(17, 24, 39, 0.18);
-  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.04);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 18px 40px -24px rgba(0, 0, 0, 0.9);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
     'Noto Sans KR', 'Noto Sans CJK KR', 'Malgun Gothic', system-ui, sans-serif;
-  color-scheme: light;
+  color-scheme: dark;
+}
+
+/* 🟡 바이낸스 — 딥 차콜 + 시그니처 골드 (fapi.binance.com 공식 UI 톤) */
+[data-exchange='binance'] {
+  --bg: #0b0e11;
+  --bg-2: #12161c;
+  --card: #181a20;
+  --card-2: #1e2329;
+  --ink: #eaecef;
+  --ink-2: #b7bdc6;
+  --sub: #848e9c;
+  --line: #2b3139;
+  --line-soft: #22262d;
+  --blue: #f0b90b;
+  --blue-2: #fcd535;
+  --blue-soft: rgba(240, 185, 11, 0.14);
+  --up: #0ecb81;
+  --up-soft: rgba(14, 203, 129, 0.14);
+  --down: #f6465d;
+  --down-soft: rgba(246, 70, 93, 0.14);
+  --long: #0ecb81;
+  --long-soft: rgba(14, 203, 129, 0.14);
+  --short: #f6465d;
+  --short-soft: rgba(246, 70, 93, 0.14);
+  --accent: #f0b90b;
+  --accent-2: #fcd535;
+  --accent-soft: rgba(240, 185, 11, 0.14);
+  --accent-ink: #0b0e11;
+  --on-accent: #0b0e11;
+  --amber: #fcd535;
+  --amber-soft: rgba(252, 213, 53, 0.14);
+  --green: #0ecb81;
+  --green-soft: rgba(14, 203, 129, 0.14);
+  --bar-bg: rgba(11, 14, 17, 0.92);
+  --overlay: rgba(255, 255, 255, 0.06);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 18px 40px -24px rgba(0, 0, 0, 0.95);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+/* ⚫ 비트겟 — 딥 옵시디언 + 일렉트릭 시안 */
+[data-exchange='bitget'] {
+  --bg: #090c12;
+  --bg-2: #0f141e;
+  --card: #121824;
+  --card-2: #182030;
+  --ink: #f0f4f8;
+  --ink-2: #b8c4d4;
+  --sub: #7b899e;
+  --line: #232d3f;
+  --line-soft: #1a2331;
+  --blue: #00f0ff;
+  --blue-2: #00d2d3;
+  --blue-soft: rgba(0, 240, 255, 0.13);
+  --up: #00c087;
+  --up-soft: rgba(0, 192, 135, 0.14);
+  --down: #ff4d6a;
+  --down-soft: rgba(255, 77, 106, 0.14);
+  --long: #00c087;
+  --long-soft: rgba(0, 192, 135, 0.14);
+  --short: #ff4d6a;
+  --short-soft: rgba(255, 77, 106, 0.14);
+  --accent: #00f0ff;
+  --accent-2: #00d2d3;
+  --accent-soft: rgba(0, 240, 255, 0.13);
+  --accent-ink: #061217;
+  --on-accent: #061217;
+  --amber: #ffc15e;
+  --amber-soft: rgba(255, 193, 94, 0.14);
+  --green: #00c087;
+  --green-soft: rgba(0, 192, 135, 0.14);
+  --bar-bg: rgba(9, 12, 18, 0.9);
+  --overlay: rgba(255, 255, 255, 0.07);
 }
 
 * {
@@ -72,7 +156,7 @@ textarea {
 }
 
 ::selection {
-  background: rgba(49, 130, 246, 0.18);
+  background: color-mix(in srgb, var(--accent) 0.18%, transparent);
   color: var(--ink);
 }
 
@@ -86,7 +170,7 @@ textarea {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d8dde2;
+  background: var(--line);
   border-radius: 6px;
 }
 
@@ -116,7 +200,7 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--bar-bg);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   border-bottom: 1px solid var(--line);
@@ -146,8 +230,8 @@ textarea {
   border-radius: 10px;
   flex: 0 0 auto;
   object-fit: cover;
-  background: #eff4fb;
-  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.06);
+  background: var(--accent-soft);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 .brand-mark {
@@ -155,7 +239,7 @@ textarea {
   height: 34px;
   border-radius: 11px;
   background: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 800;
   font-size: 16px;
   display: grid;
@@ -230,7 +314,7 @@ textarea {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #ccd2d8;
+  background: var(--line);
   flex: 0 0 auto;
 }
 
@@ -282,7 +366,7 @@ textarea {
   height: 34px;
   border-radius: 11px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   display: grid;
   place-items: center;
@@ -380,7 +464,7 @@ textarea {
 }
 
 .rescan:hover {
-  background: #d9ecff;
+  background: var(--line);
 }
 
 .scan-actions {
@@ -415,11 +499,11 @@ textarea {
 }
 
 .apk-update.installed {
-  background: #eafaf1;
+  background: var(--up-soft);
 }
 
 .apk-update.error {
-  background: #fdecec;
+  background: var(--down-soft);
 }
 
 .apk-update-row {
@@ -440,14 +524,14 @@ textarea {
 .apk-progress {
   height: 7px;
   border-radius: 999px;
-  background: rgba(49, 130, 246, 0.16);
+  background: color-mix(in srgb, var(--accent) 0.16%, transparent);
   overflow: hidden;
 }
 
 .apk-progress.slim {
   height: 4px;
   margin-top: 2px;
-  background: rgba(49, 130, 246, 0.2);
+  background: color-mix(in srgb, var(--accent) 0.2%, transparent);
 }
 
 .apk-progress-fill {
@@ -512,7 +596,7 @@ textarea {
 
 .counter.fx {
   background: var(--amber-soft);
-  color: #b26a00;
+  color: var(--amber);
 }
 
 .counter.lot {
@@ -559,7 +643,7 @@ textarea {
 }
 
 .search-box:focus-within {
-  background: #fff;
+  background: var(--card);
   border-color: var(--blue);
   color: var(--blue);
 }
@@ -598,8 +682,8 @@ textarea {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: #dde1e6;
-  color: #fff;
+  background: var(--line);
+  color: var(--ink-2);
 }
 
 .search-clear:hover {
@@ -641,9 +725,9 @@ textarea {
 }
 
 .segmented button.on {
-  background: #fff;
+  background: var(--card);
   color: var(--ink);
-  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .segmented.slim button {
@@ -665,7 +749,7 @@ textarea {
 
 .select-pill select {
   border: 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 9px;
   font-family: inherit;
   font-size: 12px;
@@ -674,16 +758,16 @@ textarea {
   padding: 5px 6px;
   outline: none;
   color-scheme: light;
-  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 .select-pill select:focus {
-  box-shadow: 0 0 0 2px rgba(49, 130, 246, 0.28);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 0.28%, transparent);
 }
 
 .ghost-toggle {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   border-radius: 12px;
   padding: 8px 12px;
@@ -704,7 +788,7 @@ textarea {
   align-items: center;
   gap: 5px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   border-radius: 12px;
   padding: 7px 11px;
@@ -717,7 +801,7 @@ textarea {
 .fav-toggle.on {
   background: var(--amber-soft);
   border-color: transparent;
-  color: #b26a00;
+  color: var(--amber);
 }
 
 .fav-toggle b {
@@ -731,8 +815,8 @@ textarea {
 }
 
 .fav-toggle.on b {
-  background: rgba(245, 166, 35, 0.18);
-  color: #b26a00;
+  background: var(--amber-soft);
+  color: var(--amber);
 }
 
 .quick-row {
@@ -743,7 +827,7 @@ textarea {
 
 .quick-chip {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   border-radius: 999px;
   padding: 7px 13px;
@@ -760,7 +844,7 @@ textarea {
 .quick-chip.on {
   background: var(--blue);
   border-color: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .scan-bar {
@@ -818,28 +902,28 @@ textarea {
 
 .signal-card:hover {
   border-color: var(--line);
-  box-shadow: 0 2px 6px rgba(17, 24, 39, 0.05), 0 14px 28px -20px rgba(17, 24, 39, 0.16);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05), 0 14px 28px -20px rgba(0, 0, 0, 0.16);
 }
 
 .signal-card:focus-visible {
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(49, 130, 246, 0.18);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 0.18%, transparent);
 }
 
 .signal-card.loss {
-  background: #fbfcfd;
+  background: var(--card-2);
 }
 
 .signal-card.win {
-  background: #fff;
+  background: var(--card);
 }
 
 .signal-card.fav {
-  border-color: rgba(245, 166, 35, 0.5);
+  border-color: color-mix(in srgb, var(--amber) 50%, transparent);
 }
 
 .signal-card.stale {
-  background: #fafbfc;
+  background: var(--card-2);
 }
 
 .signal-card.stale .price {
@@ -878,7 +962,7 @@ textarea {
 
 /* 실제 로고가 있으면 흰 배경 위에 동그란 로고를 얹고, 없으면 글자 아바타가 그대로 남는다. */
 .sym-logo.has-img {
-  background: #fff;
+  background: var(--card-2);
 }
 
 .sym-logo-text {
@@ -942,13 +1026,13 @@ textarea {
 }
 
 .asset.stock {
-  background: #f1edff;
-  color: #7048e8;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .asset.fx {
   background: var(--amber-soft);
-  color: #b26a00;
+  color: var(--amber);
 }
 
 .sym-sub {
@@ -1009,7 +1093,7 @@ textarea {
 
 .badge.state.win {
   background: var(--green-soft);
-  color: #0f7a4a;
+  color: var(--up);
 }
 
 .badge.state.loss {
@@ -1027,7 +1111,7 @@ textarea {
   border: 0;
   border-radius: 10px;
   background: var(--line-soft);
-  color: #b6bec7;
+  color: var(--sub);
   transition: background 0.15s ease, color 0.15s ease;
 }
 
@@ -1209,7 +1293,7 @@ textarea {
 }
 
 .lvl-value.eq {
-  color: #b26a00;
+  color: var(--amber);
 }
 
 .lvl-value.stop {
@@ -1235,7 +1319,7 @@ textarea {
 }
 
 .lvl-usd.eq {
-  color: #b26a00;
+  color: var(--amber);
 }
 
 .lvl-usd.up {
@@ -1285,7 +1369,7 @@ textarea {
   flex: 1;
   height: 6px;
   border-radius: 999px;
-  background: #edeff2;
+  background: var(--line);
 }
 
 .progress-fill {
@@ -1310,10 +1394,10 @@ textarea {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--card);
   border: 2px solid var(--blue);
   transform: translate(-50%, -50%);
-  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.14);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
 }
 
 .progress-pct {
@@ -1349,7 +1433,7 @@ textarea {
   gap: 3px;
   flex: 0 0 auto;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--ink);
   font-family: inherit;
   font-size: 11.5px;
@@ -1401,7 +1485,7 @@ textarea {
 
 /* 시그널 발송 시각 */
 .tag.sent {
-  background: #fff;
+  background: var(--card);
   border: 1px solid var(--line);
   color: var(--ink-2);
   font-weight: 700;
@@ -1416,7 +1500,7 @@ textarea {
 }
 
 .share-hint.stale-hint {
-  color: #b26a00;
+  color: var(--amber);
 }
 
 .signal-card.skeleton {
@@ -1427,7 +1511,7 @@ textarea {
 .sk-line {
   height: 12px;
   border-radius: 6px;
-  background: linear-gradient(90deg, #f2f4f6, #e9ecef 45%, #f2f4f6);
+  background: linear-gradient(90deg, var(--bg-2), var(--bg-2) 45%, var(--bg-2));
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite linear;
 }
@@ -1485,7 +1569,7 @@ textarea {
 
 .empty-actions button {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   font-size: 12.5px;
   font-weight: 700;
@@ -1496,7 +1580,7 @@ textarea {
 .empty-actions button.primary {
   background: var(--blue);
   border-color: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .notice {
@@ -1514,13 +1598,13 @@ textarea {
 }
 
 .notice.error {
-  background: #fff1f2;
-  color: #b42318;
+  background: var(--down-soft);
+  color: var(--down);
 }
 
 .notice button {
   border: 0;
-  background: rgba(255, 255, 255, 0.75);
+  background: var(--overlay);
   color: inherit;
   font-size: 11.5px;
   font-weight: 700;
@@ -1798,7 +1882,7 @@ textarea {
   margin-top: 8px;
   padding: 8px 10px;
   border-radius: 10px;
-  background: rgba(37, 99, 235, 0.07);
+  background: color-mix(in srgb, var(--accent) 0.07%, transparent);
   color: var(--ink);
   font-size: 12px;
   font-weight: 600;
@@ -1836,16 +1920,16 @@ textarea {
 }
 
 .card-dark {
-  background: #191f28;
+  background: var(--ink);
   border-radius: 20px;
   padding: 16px;
-  color: #fff;
+  color: var(--bg);
 }
 
 .hero-top-badge {
   font-size: 10.5px;
   font-weight: 700;
-  color: #8b95a1;
+  color: var(--sub);
 }
 
 .hero-top-name {
@@ -1853,12 +1937,12 @@ textarea {
   font-weight: 800;
   letter-spacing: -0.4px;
   margin-top: 4px;
-  color: #fff;
+  color: var(--ink);
 }
 
 .hero-top-stars {
   font-size: 11px;
-  color: #f5a623;
+  color: var(--amber);
   margin-top: 2px;
   letter-spacing: 1px;
 }
@@ -1879,22 +1963,22 @@ textarea {
 .hero-top-grid span {
   font-size: 10px;
   font-weight: 600;
-  color: #8b95a1;
+  color: var(--sub);
 }
 
 .hero-top-grid b {
   font-size: 14px;
   font-weight: 800;
-  color: #fff;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
 .hero-top-grid b.up {
-  color: #ff7a86;
+  color: var(--down);
 }
 
 .hero-top-grid b.down {
-  color: #6fa8ff;
+  color: var(--accent);
 }
 
 .strat-list {
@@ -1923,14 +2007,14 @@ textarea {
   width: 22px;
   height: 22px;
   border-radius: 8px;
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   font-size: 11px;
   font-weight: 800;
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 .strat-main {
@@ -2008,7 +2092,7 @@ textarea {
   margin-top: 7px;
   padding: 6px 8px;
   border-radius: 9px;
-  background: #f7f9fc;
+  background: var(--card-2);
 }
 
 .strat-bench .bench-tag {
@@ -2047,7 +2131,7 @@ textarea {
   flex-basis: 100%;
   font-size: 9.5px;
   font-weight: 500;
-  color: #8b95a1;
+  color: var(--sub);
   line-height: 1.4;
 }
 
@@ -2055,7 +2139,7 @@ textarea {
   font-size: 10px;
   font-weight: 700;
   color: var(--sub);
-  background: #fff;
+  background: var(--card);
   border-radius: 6px;
   padding: 2px 6px;
 }
@@ -2312,7 +2396,7 @@ textarea {
   gap: 4px;
   flex: 0 0 auto;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   font-family: inherit;
   font-size: 11.5px;
@@ -2398,11 +2482,11 @@ textarea {
 }
 
 .equity-area.above {
-  fill: rgba(49, 130, 246, 0.13);
+  fill: color-mix(in srgb, var(--accent) 0.13%, transparent);
 }
 
 .equity-area.below {
-  fill: rgba(240, 68, 82, 0.13);
+  fill: var(--down-soft);
 }
 
 .equity-line {
@@ -2631,7 +2715,7 @@ textarea {
 .h-memo input:focus {
   outline: none;
   border-color: var(--blue);
-  background: #fff;
+  background: var(--card);
 }
 
 .memo-cap {
@@ -2718,16 +2802,16 @@ textarea {
   font-size: 12px;
   font-weight: 800;
   letter-spacing: -0.2px;
-  background: #f2f4f6;
-  color: #8b95a1;
+  background: var(--bg-2);
+  color: var(--sub);
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
   white-space: nowrap;
 }
 
 .save-btn.dirty {
   background: var(--blue);
-  color: #fff;
-  box-shadow: 0 4px 10px rgba(49, 130, 246, 0.24);
+  color: var(--on-accent);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--accent) 0.24%, transparent);
 }
 
 .save-btn.saved {
@@ -2742,7 +2826,7 @@ textarea {
 .save-dirty {
   font-size: 10.5px;
   font-weight: 700;
-  color: #f04452;
+  color: var(--up);
   white-space: nowrap;
 }
 
@@ -2788,7 +2872,7 @@ textarea {
   height: 28px;
   border-radius: 999px;
   border: 0;
-  background: #dde1e6;
+  background: var(--line);
   position: relative;
   flex: 0 0 auto;
   transition: background 0.16s ease;
@@ -2802,8 +2886,8 @@ textarea {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.18);
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
   transition: transform 0.16s ease;
 }
 
@@ -2817,7 +2901,7 @@ textarea {
 
 .ghost-btn {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 700;
@@ -2878,7 +2962,7 @@ textarea {
 .update-banner-btn {
   border: 0;
   background: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 800;
   border-radius: 10px;
@@ -2990,7 +3074,7 @@ textarea {
 
 .td-key-input:focus {
   border-color: var(--blue);
-  background: #fff;
+  background: var(--card);
 }
 
 .notify-target {
@@ -3006,7 +3090,7 @@ textarea {
   z-index: 45;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  background: rgba(255, 255, 255, 0.97);
+  background: var(--bar-bg);
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   border-top: 1px solid var(--line);
@@ -3057,7 +3141,7 @@ textarea {
   height: 15px;
   border-radius: 999px;
   background: var(--up);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 9px;
   font-style: normal;
   font-weight: 800;
@@ -3091,7 +3175,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  box-shadow: 0 24px 60px -24px rgba(17, 24, 39, 0.45);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.45);
 }
 
 .share-frame {
@@ -3123,7 +3207,7 @@ textarea {
   flex: 1 1 0;
   min-width: 62px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   font-size: 12.5px;
   font-weight: 700;
@@ -3143,7 +3227,7 @@ textarea {
 .share-actions button.primary {
   background: var(--blue);
   border-color: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .share-actions button.icon-only {
@@ -3155,8 +3239,8 @@ textarea {
 
 .share-actions .fav-action.on {
   background: var(--amber-soft);
-  border-color: #f2d9a8;
-  color: #b26a00;
+  border-color: var(--amber-soft);
+  color: var(--amber);
 }
 
 /* 모달 하단 — 비트겟 선물 바로가기 */
@@ -3180,8 +3264,8 @@ textarea {
 }
 
 .share-bitget:hover {
-  background: #dbeaff;
-  border-color: #dbeaff;
+  background: var(--accent-soft);
+  border-color: var(--accent-soft);
 }
 
 .share-bitget svg {
@@ -3341,7 +3425,7 @@ textarea {
 .cockpit-connect {
   border: 0;
   background: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 800;
   border-radius: 12px;
@@ -3365,7 +3449,7 @@ textarea {
 }
 
 .cockpit-cell {
-  background: #fff;
+  background: var(--card);
   border-radius: 10px;
   padding: 7px 9px;
   display: flex;
@@ -3422,7 +3506,7 @@ textarea {
 }
 
 .cockpit-warn {
-  color: #b26a00;
+  color: var(--amber);
   font-weight: 700;
 }
 
@@ -3486,7 +3570,7 @@ textarea {
   align-items: center;
   gap: 3px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   font-family: inherit;
   font-size: 10.5px;
@@ -3622,7 +3706,7 @@ textarea {
 
 .onboarding {
   position: relative;
-  background: #fff;
+  background: var(--card);
   border-radius: 26px;
   padding: 22px 20px 18px;
   width: 100%;
@@ -3632,7 +3716,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  box-shadow: 0 24px 60px -24px rgba(17, 24, 39, 0.45);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.45);
 }
 
 .onboarding-x {
@@ -3660,7 +3744,7 @@ textarea {
   width: 52px;
   height: 52px;
   border-radius: 16px;
-  background: #eff4fb;
+  background: var(--accent-soft);
   flex: 0 0 auto;
 }
 
@@ -3705,7 +3789,7 @@ textarea {
 }
 
 .seed-input:focus-within {
-  background: #fff;
+  background: var(--card);
   border-color: var(--blue);
 }
 
@@ -3739,7 +3823,7 @@ textarea {
   flex: 1 1 0;
   min-width: 64px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 700;
@@ -3763,7 +3847,7 @@ textarea {
 .style-card {
   text-align: left;
   border: 1.5px solid var(--line);
-  background: #fff;
+  background: var(--card);
   border-radius: 16px;
   padding: 12px 14px;
   display: flex;
@@ -3848,7 +3932,7 @@ textarea {
 .onb-start {
   border: 0;
   background: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 16px;
   font-weight: 800;
   letter-spacing: -0.3px;
@@ -3857,7 +3941,7 @@ textarea {
 }
 
 .onb-start:disabled {
-  background: #c9ced4;
+  background: var(--line);
 }
 
 .onb-note {
@@ -3939,14 +4023,14 @@ textarea {
   margin-top: 8px;
   height: 8px;
   border-radius: 4px;
-  background: linear-gradient(90deg, #e8f3ff 0%, #e5e8eb 50%, #fdecee 100%);
+  background: linear-gradient(90deg, var(--accent-soft) 0%, var(--line) 50%, var(--down-soft) 100%);
   overflow: hidden;
 }
 
 .fear-fill {
   height: 100%;
   border-radius: 4px;
-  background: linear-gradient(90deg, #3182f6 0%, #b0b8c1 55%, #f04452 100%);
+  background: linear-gradient(90deg, var(--accent) 0%, var(--sub) 55%, var(--up) 100%);
   transition: width 0.4s ease;
 }
 
@@ -4055,11 +4139,15 @@ textarea {
 
 /* ---------- 메뉴 허브 ---------- */
 .menu-hero {
-  background: linear-gradient(135deg, #3182f6 0%, #1b64da 100%);
+  /* 거래소 브랜드 다크 히어로 — 골드/시안 광원 + 차콜/옵시디언 (v1.6.0) */
+  background:
+    radial-gradient(130% 160% at 0% 0%, color-mix(in srgb, var(--accent) 26%, transparent) 0%, transparent 58%),
+    linear-gradient(135deg, var(--card-2) 0%, var(--card) 58%, var(--bg-2) 100%);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
   border-radius: var(--radius);
   padding: 20px;
-  color: #fff;
-  box-shadow: 0 12px 28px -18px rgba(27, 100, 218, 0.65);
+  color: var(--ink);
+  box-shadow: 0 18px 40px -28px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .menu-hero-top {
@@ -4197,7 +4285,7 @@ textarea {
   font-size: 8.5px;
   font-weight: 800;
   letter-spacing: 0.4px;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--up);
   border-radius: 5px;
   padding: 2px 4px;
@@ -4217,7 +4305,7 @@ textarea {
 .menu-arrow {
   flex: 0 0 auto;
   font-size: 18px;
-  color: #c6ccd3;
+  color: var(--sub);
   line-height: 1;
 }
 
@@ -4229,7 +4317,7 @@ textarea {
   position: sticky;
   top: 58px;
   z-index: 20;
-  background: rgba(242, 244, 246, 0.94);
+  background: var(--bar-bg);
   backdrop-filter: blur(10px);
   padding: 6px 2px;
   margin: -2px 0 -2px;
@@ -4291,7 +4379,7 @@ textarea {
 
 .num-input:focus-within {
   border-color: var(--blue);
-  background: #fff;
+  background: var(--card);
 }
 
 .num-input input,
@@ -4382,19 +4470,19 @@ textarea {
 }
 
 .survival-card.grade-green {
-  background: linear-gradient(180deg, #edf7f0 0%, #ffffff 55%);
+  background: linear-gradient(180deg, var(--up-soft) 0%, var(--card) 55%);
 }
 
 .survival-card.grade-blue {
-  background: linear-gradient(180deg, #e8f3ff 0%, #ffffff 55%);
+  background: linear-gradient(180deg, var(--accent-soft) 0%, var(--card) 55%);
 }
 
 .survival-card.grade-amber {
-  background: linear-gradient(180deg, #fff7e6 0%, #ffffff 55%);
+  background: linear-gradient(180deg, var(--amber-soft) 0%, var(--card) 55%);
 }
 
 .survival-card.grade-red {
-  background: linear-gradient(180deg, #fdecee 0%, #ffffff 55%);
+  background: linear-gradient(180deg, var(--down-soft) 0%, var(--card) 55%);
 }
 
 .survival-top {
@@ -4430,7 +4518,7 @@ textarea {
 }
 
 .grade-amber .survival-grade {
-  color: #b26a00;
+  color: var(--amber);
 }
 
 .grade-red .survival-grade {
@@ -4460,7 +4548,7 @@ textarea {
 }
 
 .survival-grid div {
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--card-2);
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 10px 12px;
@@ -4525,7 +4613,7 @@ textarea {
 }
 
 .kimchi-meta .sep {
-  color: #c6ccd3;
+  color: var(--sub);
 }
 
 .route-list {
@@ -4558,7 +4646,7 @@ textarea {
 
 .route-rank.r1 {
   background: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .route-main {
@@ -4681,7 +4769,7 @@ textarea {
 }
 
 .legend-dot.past {
-  background: #8b95a1;
+  background: var(--sub);
 }
 
 .legend-dot.future {
@@ -4852,7 +4940,7 @@ textarea {
   height: 28px;
   border-radius: 9px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--blue-2);
   display: grid;
   place-items: center;
@@ -4960,17 +5048,17 @@ textarea {
 }
 
 .menu-auto.off {
-  background: linear-gradient(135deg, #ffffff 0%, #f7f9fb 100%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 7%, transparent), var(--card) 100%);
 }
 
 .menu-auto.demo {
-  border-color: #cfe3ff;
-  background: linear-gradient(135deg, #ffffff 0%, #eef6ff 100%);
+  border-color: var(--line);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 7%, transparent), var(--card) 100%);
 }
 
 .menu-auto.live {
-  border-color: #ffd6d9;
-  background: linear-gradient(135deg, #ffffff 0%, #fff1f2 100%);
+  border-color: var(--down-soft);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 7%, transparent), var(--down-soft) 100%);
 }
 
 .menu-auto:active {
@@ -5039,7 +5127,7 @@ textarea {
 }
 
 .menu-auto-badge.live {
-  color: #c0121d;
+  color: var(--down);
   background: var(--up-soft);
 }
 
@@ -5055,8 +5143,9 @@ textarea {
   margin: 0 0 8px;
   padding: 10px 14px;
   border-radius: 12px;
-  background: rgba(25, 31, 40, 0.92);
-  color: #fff;
+  background: rgba(6, 10, 16, 0.94);
+  border: 1px solid var(--line);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 700;
   line-height: 1.45;
@@ -5064,21 +5153,31 @@ textarea {
 }
 
 .auto-hero {
+  /* 거래소 브랜드 다크 히어로 — 자동매매 상태 카드 */
+  background:
+    radial-gradient(130% 160% at 0% 0%, color-mix(in srgb, var(--accent) 24%, transparent) 0%, transparent 58%),
+    linear-gradient(135deg, var(--card-2) 0%, var(--card) 58%, var(--bg-2) 100%);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
   border-radius: var(--radius);
   padding: 18px;
-  background: linear-gradient(135deg, #3182f6 0%, #1b64da 100%);
-  color: #fff;
-  box-shadow: 0 14px 30px -20px rgba(27, 100, 218, 0.7);
+  color: var(--ink);
+  box-shadow: 0 18px 40px -28px color-mix(in srgb, var(--accent) 42%, transparent);
 }
 
 .auto-hero.live {
-  background: linear-gradient(135deg, #f04452 0%, #c0121d 100%);
-  box-shadow: 0 14px 30px -20px rgba(240, 68, 82, 0.7);
+  background:
+    radial-gradient(130% 160% at 0% 0%, color-mix(in srgb, var(--down) 22%, transparent) 0%, transparent 60%),
+    linear-gradient(135deg, var(--card-2) 0%, var(--card) 58%, var(--bg-2) 100%);
+  border-color: color-mix(in srgb, var(--down) 34%, var(--line));
+  box-shadow: 0 18px 40px -28px color-mix(in srgb, var(--down) 40%, transparent);
 }
 
 .auto-hero.off {
-  background: linear-gradient(135deg, #4e5968 0%, #191f28 100%);
-  box-shadow: 0 14px 30px -20px rgba(25, 31, 40, 0.6);
+  background:
+    radial-gradient(130% 160% at 0% 0%, var(--overlay) 0%, transparent 58%),
+    linear-gradient(135deg, var(--card) 0%, var(--card-2) 100%);
+  border-color: var(--line);
+  box-shadow: var(--shadow);
 }
 
 .auto-hero-top {
@@ -5155,11 +5254,11 @@ textarea {
 }
 
 .auto-metric b.up {
-  color: #ffe3e5;
+  color: var(--down-soft);
 }
 
 .auto-metric b.down {
-  color: #d8e9ff;
+  color: var(--line);
 }
 
 .auto-actions {
@@ -5171,7 +5270,7 @@ textarea {
   flex: 1;
   border: 0;
   border-radius: 13px;
-  background: #fff;
+  background: var(--card);
   color: var(--ink);
   font-size: 13.5px;
   font-weight: 800;
@@ -5180,8 +5279,8 @@ textarea {
 }
 
 .auto-switch.on {
-  background: rgba(255, 255, 255, 0.22);
-  color: #fff;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--ink);
   border: 1px solid rgba(255, 255, 255, 0.4);
 }
 
@@ -5189,7 +5288,7 @@ textarea {
   flex: 0 0 auto;
   border: 1px solid rgba(255, 255, 255, 0.42);
   background: transparent;
-  color: #fff;
+  color: var(--ink);
   border-radius: 13px;
   font-size: 12.5px;
   font-weight: 800;
@@ -5238,11 +5337,11 @@ textarea {
 }
 
 .auto-balance b.up {
-  color: #ffe3e5;
+  color: var(--down-soft);
 }
 
 .auto-balance b.down {
-  color: #d8e9ff;
+  color: var(--line);
 }
 
 .auto-balance em {
@@ -5260,7 +5359,7 @@ textarea {
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--sub);
 }
 
 .auto-live-dot.on {
@@ -5303,7 +5402,7 @@ textarea {
   width: 100%;
   border: 0;
   border-radius: 11px;
-  background: #fff;
+  background: var(--card);
   color: var(--ink);
   font-size: 12.5px;
   font-weight: 800;
@@ -5319,14 +5418,14 @@ textarea {
   align-self: flex-start;
   margin-top: 2px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   font-weight: 800;
 }
 
 .auto-note {
   background: var(--amber-soft);
-  border: 1px solid #ffe2b3;
+  border: 1px solid var(--amber-soft);
   border-radius: 14px;
   padding: 12px 14px;
 }
@@ -5335,21 +5434,21 @@ textarea {
   display: block;
   font-size: 12.5px;
   font-weight: 800;
-  color: #8a5a00;
+  color: var(--amber);
   margin-bottom: 4px;
 }
 
 .auto-note.danger {
   background: var(--up-soft);
-  border-color: #ffd6d9;
+  border-color: var(--down-soft);
 }
 
 .auto-note.danger b {
-  color: #9c1019;
+  color: var(--down);
 }
 
 .auto-note.danger p {
-  color: #9c1019;
+  color: var(--ink-2);
   margin-bottom: 8px;
 }
 
@@ -5357,7 +5456,7 @@ textarea {
   margin: 0;
   font-size: 11px;
   line-height: 1.55;
-  color: #7a5300;
+  color: var(--ink-2);
   word-break: keep-all;
 }
 
@@ -5415,12 +5514,12 @@ textarea {
   gap: 8px;
   align-items: flex-start;
   background: var(--up-soft);
-  border: 1px solid #ffd6d9;
+  border: 1px solid var(--down-soft);
   border-radius: 12px;
   padding: 10px 11px;
   font-size: 11px;
   line-height: 1.5;
-  color: #9c1019;
+  color: var(--down);
   font-weight: 700;
 }
 
@@ -5463,14 +5562,14 @@ textarea {
 .auto-field input:focus {
   outline: none;
   border-color: var(--blue);
-  background: #fff;
+  background: var(--card);
 }
 
 .auto-primary {
   border: 0;
   border-radius: 12px;
   background: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 13.5px;
   font-weight: 800;
   padding: 13px;
@@ -5478,7 +5577,7 @@ textarea {
 }
 
 .auto-primary:disabled {
-  background: #c6ccd3;
+  background: var(--sub);
 }
 
 .auto-key-saved {
@@ -5520,8 +5619,8 @@ textarea {
 }
 
 .auto-key-actions button.danger {
-  color: #c0121d;
-  border-color: #ffd6d9;
+  color: var(--down);
+  border-color: var(--down-soft);
   background: var(--up-soft);
 }
 
@@ -5536,12 +5635,12 @@ textarea {
 
 .auto-account.ok {
   background: var(--green-soft);
-  color: #0b7a45;
+  color: var(--up);
 }
 
 .auto-account.bad {
   background: var(--up-soft);
-  color: #9c1019;
+  color: var(--down);
 }
 
 .auto-guide {
@@ -5569,7 +5668,7 @@ textarea {
   margin: 8px 0 0;
   font-size: 10.5px;
   line-height: 1.5;
-  color: #9c1019;
+  color: var(--down);
   font-weight: 700;
   word-break: keep-all;
 }
@@ -5795,28 +5894,28 @@ textarea {
 
 .auto-log.fill .auto-log-level {
   background: var(--green-soft);
-  color: #0b7a45;
+  color: var(--up);
 }
 
 .auto-log.reject .auto-log-level {
   background: var(--amber-soft);
-  color: #8a5a00;
+  color: var(--amber);
 }
 
 .auto-log.block .auto-log-level,
 .auto-log.error .auto-log-level {
   background: var(--up-soft);
-  color: #9c1019;
+  color: var(--down);
 }
 
 /* v1.5.4 — 조기 손절(선제 청산)은 파란 배지로 구분 */
 .auto-log.exit .auto-log-level {
-  background: #e6f0ff;
-  color: #1b64da;
+  background: var(--accent-soft);
+  color: var(--accent-2);
 }
 
 .auto-log.exit .auto-log-text {
-  color: #1b64da;
+  color: var(--accent-2);
   font-weight: 700;
 }
 
@@ -5847,7 +5946,7 @@ textarea {
 
 .quick-order-btn.live {
   background: var(--up-soft);
-  color: #9c1019;
+  color: var(--down);
 }
 
 .quick-order-btn.busy {
@@ -5934,13 +6033,13 @@ textarea {
 }
 
 .risk-chip.high {
-  color: #9c1019;
+  color: var(--down);
 }
 
 .risk-chip.high.on {
   border-color: var(--up);
   background: var(--up-soft);
-  color: #9c1019;
+  color: var(--down);
 }
 
 .risk-chip.off.on {
@@ -5952,12 +6051,12 @@ textarea {
 .risk-high-warn {
   margin-top: 6px;
   background: var(--up-soft);
-  border: 1px solid #ffd6d9;
+  border: 1px solid var(--down-soft);
   border-radius: 10px;
   padding: 8px 10px;
   font-size: 10.5px;
   font-weight: 800;
-  color: #9c1019;
+  color: var(--down);
   line-height: 1.45;
   word-break: keep-all;
 }
@@ -6089,7 +6188,7 @@ textarea {
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1.45;
-  color: #8a5a00;
+  color: var(--amber);
   background: var(--amber-soft);
   border-radius: 9px;
   padding: 7px 9px;
@@ -6109,7 +6208,7 @@ textarea {
 
 /* v1.5.6 — ② 리스크·안전장치 초안 저장 */
 .auto-tag.warn {
-  color: #8a5a00;
+  color: var(--amber);
   background: var(--amber-soft);
 }
 
@@ -6136,7 +6235,7 @@ textarea {
   margin-top: 4px;
   font-style: normal;
   font-weight: 800;
-  color: #8a5a00;
+  color: var(--amber);
 }
 
 .auto-guard-save {
@@ -6152,7 +6251,7 @@ textarea {
 
 .auto-guard-save.dirty {
   background: var(--blue-soft);
-  border-color: rgba(49, 130, 246, 0.28);
+  border-color: color-mix(in srgb, var(--accent) 0.28%, transparent);
 }
 
 .auto-guard-save-info {
@@ -6241,7 +6340,7 @@ textarea {
 
 .auto-style-compare-row.diff > span:first-child,
 .auto-style-compare-row.diff b {
-  color: #8a5a00;
+  color: var(--amber);
 }
 
 .auto-style [data-style-same],
@@ -6266,7 +6365,7 @@ textarea {
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1.45;
-  color: #8a5a00;
+  color: var(--amber);
   background: var(--amber-soft);
   border-radius: 9px;
   padding: 7px 9px;
@@ -6290,7 +6389,7 @@ textarea {
   flex: 0 0 auto;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   font-size: 13px;
   font-weight: 800;
@@ -6299,7 +6398,7 @@ textarea {
 }
 
 .auto-secondary:disabled {
-  color: #b6bec8;
+  color: var(--sub);
   background: var(--card-2);
 }
 
@@ -6327,21 +6426,21 @@ textarea {
 }
 
 .auto-pos-partial.ready {
-  color: #8a5a00;
+  color: var(--amber);
 }
 
 .auto-pos-partial.done {
-  color: #0b7a45;
+  color: var(--up);
 }
 
 /* 반익절 로그 — 체결과 구분되는 금색 배지 */
 .auto-log.partial .auto-log-level {
   background: var(--amber-soft);
-  color: #8a5a00;
+  color: var(--amber);
 }
 
 .auto-log.partial .auto-log-text {
-  color: #7a5000;
+  color: var(--amber);
   font-weight: 700;
 }
 
@@ -6455,7 +6554,7 @@ textarea {
 }
 
 .surge-card.prime {
-  border-color: rgba(49, 130, 246, 0.18);
+  border-color: color-mix(in srgb, var(--accent) 0.18%, transparent);
 }
 
 .surge-head {
@@ -6622,7 +6721,7 @@ textarea {
 
 .surge-reqs li.r-pass b,
 .surge-reqs li.r-pass span {
-  color: #b3252f;
+  color: var(--down);
 }
 
 .surge-reqs li.r-pass em {
@@ -6634,11 +6733,11 @@ textarea {
 }
 
 .surge-reqs li.r-partial em {
-  color: #8a5a00;
+  color: var(--amber);
 }
 
 .surge-reqs li.r-fail em {
-  color: #c3c9d2;
+  color: var(--sub);
 }
 
 .surge-plan {
@@ -6708,7 +6807,7 @@ textarea {
 .surge-warn {
   font-size: 10px;
   font-weight: 700;
-  color: #8a5a00;
+  color: var(--amber);
   background: var(--amber-soft);
   border-radius: 10px;
   padding: 6px 9px;
@@ -6730,7 +6829,7 @@ textarea {
   border-radius: 10px;
   padding: 8px 10px;
   background: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 11.5px;
   font-weight: 800;
   letter-spacing: -0.2px;
@@ -6847,7 +6946,7 @@ textarea {
 
 .exchange-chip:hover {
   background: var(--card-2);
-  border-color: #d7dce2;
+  border-color: var(--line);
 }
 
 .exchange-chip img {
@@ -6896,7 +6995,7 @@ textarea {
   min-height: 100vh;
   padding: 28px 18px 40px;
   background:
-    radial-gradient(680px 320px at 50% -8%, #ffffff 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(680px 320px at 50% -8%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
     var(--bg);
 }
 
@@ -6911,8 +7010,8 @@ textarea {
   height: 56px;
   border-radius: 17px;
   object-fit: cover;
-  background: #eff4fb;
-  box-shadow: 0 6px 18px -8px rgba(17, 24, 39, 0.35);
+  background: var(--accent-soft);
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.35);
 }
 
 .exchange-gate-inner h1 {
@@ -6969,7 +7068,7 @@ textarea {
 }
 
 .exchange-option:hover {
-  border-color: #cfd8e3;
+  border-color: var(--line);
   transform: translateY(-1px);
 }
 
@@ -6980,7 +7079,7 @@ textarea {
 .exchange-option.on {
   border-color: var(--blue);
   background: var(--blue-soft);
-  box-shadow: 0 8px 22px -16px rgba(49, 130, 246, 0.9);
+  box-shadow: 0 8px 22px -16px color-mix(in srgb, var(--accent) 0.9%, transparent);
 }
 
 .exchange-option-logo {
@@ -7035,7 +7134,7 @@ textarea {
   padding: 4px 8px;
   border-radius: 999px;
   background: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: -0.2px;
@@ -7074,7 +7173,7 @@ textarea {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(17, 24, 39, 0.34);
+  background: rgba(0, 0, 0, 0.34);
   backdrop-filter: blur(2px);
 }
 
@@ -7084,7 +7183,7 @@ textarea {
   padding: 18px 18px calc(20px + env(safe-area-inset-bottom));
   border-radius: 24px 24px 0 0;
   background: var(--bg);
-  box-shadow: 0 -8px 40px rgba(17, 24, 39, 0.2);
+  box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.2);
   animation: exchangeSheetUp 0.18s ease-out;
 }
 
@@ -7118,7 +7217,7 @@ textarea {
   height: 30px;
   border: 0;
   border-radius: 50%;
-  background: #e5e8eb;
+  background: var(--line);
   color: var(--ink-2);
   font-size: 13px;
   font-weight: 700;
@@ -7152,7 +7251,7 @@ textarea {
   gap: 12px;
   margin-bottom: 14px;
   padding: 16px;
-  border: 1px solid #ffe0b2;
+  border: 1px solid var(--amber-soft);
   border-radius: var(--radius);
   background: var(--amber-soft);
 }
@@ -7168,7 +7267,7 @@ textarea {
   font-size: 13.5px;
   font-weight: 900;
   letter-spacing: -0.4px;
-  color: #8a5b00;
+  color: var(--amber);
 }
 
 /* 본문 속 강조(거래소 이름)는 문장 안에 그대로 이어지게 */
@@ -7182,7 +7281,7 @@ textarea {
   margin: 6px 0 0;
   font-size: 12px;
   line-height: 1.6;
-  color: #8a5b00;
+  color: var(--amber);
   opacity: 0.9;
   font-weight: 500;
   word-break: keep-all;
@@ -7194,17 +7293,17 @@ textarea {
   padding: 10px 14px;
   border: 0;
   border-radius: 12px;
-  background: #f5a623;
-  color: #fff;
+  background: var(--amber);
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 900;
   letter-spacing: -0.3px;
   cursor: pointer;
-  box-shadow: 0 6px 14px -8px rgba(245, 166, 35, 0.9);
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--amber) 70%, transparent);
 }
 
 .exchange-only-btn:hover {
-  background: #e89a17;
+  background: var(--amber);
 }
 
 @media (max-width: 520px) {
@@ -7244,7 +7343,7 @@ textarea {
   padding: 0 10px 0 6px;
   border: 1px solid var(--line);
   border-radius: 11px;
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 700;
@@ -7259,22 +7358,22 @@ textarea {
 }
 
 .auth-chip.on {
-  border-color: #cfe3ff;
+  border-color: var(--line);
   background: var(--blue-soft);
   color: var(--blue-2);
 }
 
 .auth-chip.admin {
-  border-color: #d8d2ff;
-  background: #f1efff;
-  color: #5b46d9;
+  border-color: var(--line);
+  background: var(--accent-soft);
+  color: var(--accent-2);
 }
 
 .auth-chip-avatar {
   width: 22px;
   height: 22px;
   border-radius: 8px;
-  background: #eef1f4;
+  background: var(--line);
   display: grid;
   place-items: center;
   font-size: 12px;
@@ -7282,7 +7381,7 @@ textarea {
 }
 
 .auth-chip.admin .auth-chip-avatar {
-  background: #e3ddff;
+  background: var(--accent-soft);
 }
 
 @media (min-width: 1024px) {
@@ -7298,9 +7397,9 @@ textarea {
   gap: 10px;
   margin-bottom: 12px;
   padding: 10px 12px;
-  border: 1px solid #d7e7ff;
+  border: 1px solid var(--line);
   border-radius: 16px;
-  background: linear-gradient(180deg, #f5faff 0%, #fff 100%);
+  background: linear-gradient(180deg, var(--card) 0%, var(--card) 100%);
 }
 
 .account-banner-icon {
@@ -7348,7 +7447,7 @@ textarea {
   border: 0;
   border-radius: 10px;
   background: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: -0.2px;
@@ -7386,8 +7485,8 @@ textarea {
 }
 
 .account-card.member {
-  border-color: #d9e8ff;
-  background: linear-gradient(180deg, #f7fbff 0%, #fff 70%);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  background: linear-gradient(180deg, var(--accent-soft) 0%, var(--card) 70%);
 }
 
 .account-head {
@@ -7401,7 +7500,7 @@ textarea {
   width: 42px;
   height: 42px;
   border-radius: 14px;
-  background: #eef1f4;
+  background: var(--line);
   display: grid;
   place-items: center;
   font-size: 17px;
@@ -7411,8 +7510,8 @@ textarea {
 }
 
 .account-avatar.admin {
-  background: #ece8ff;
-  color: #5b46d9;
+  background: var(--accent-soft);
+  color: var(--accent-2);
 }
 
 .account-copy {
@@ -7450,14 +7549,14 @@ textarea {
   letter-spacing: 0.2px;
   padding: 2px 6px;
   border-radius: 6px;
-  background: #eef1f4;
+  background: var(--line);
   color: var(--ink-2);
   flex: 0 0 auto;
 }
 
 .account-role.admin {
-  background: #ece8ff;
-  color: #5b46d9;
+  background: var(--accent-soft);
+  color: var(--accent-2);
 }
 
 .account-actions {
@@ -7470,7 +7569,7 @@ textarea {
   height: 40px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   font-size: 13px;
   font-weight: 800;
@@ -7480,7 +7579,7 @@ textarea {
 .account-btn.primary {
   border-color: transparent;
   background: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .account-btn.primary:active {
@@ -7493,7 +7592,7 @@ textarea {
   padding: 0 11px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: #fff;
+  background: var(--card);
   color: var(--sub);
   font-size: 11px;
   font-weight: 700;
@@ -7521,7 +7620,7 @@ textarea {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(17, 24, 39, 0.38);
+  background: rgba(0, 0, 0, 0.38);
   backdrop-filter: blur(2px);
 }
 
@@ -7533,7 +7632,7 @@ textarea {
   padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
   border-radius: 26px 26px 0 0;
   background: var(--card);
-  box-shadow: 0 -12px 44px rgba(17, 24, 39, 0.22);
+  box-shadow: 0 -12px 44px rgba(0, 0, 0, 0.22);
   animation: exchangeSheetUp 0.18s ease-out;
 }
 
@@ -7594,7 +7693,7 @@ textarea {
 }
 
 .auth-tabs button.on {
-  background: #fff;
+  background: var(--card);
   color: var(--ink);
   box-shadow: var(--shadow-sm);
 }
@@ -7622,7 +7721,7 @@ textarea {
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 13px;
-  background: #fbfcfd;
+  background: var(--card-2);
   color: var(--ink);
   font-size: 15px;
   font-weight: 600;
@@ -7632,12 +7731,12 @@ textarea {
 .auth-field input:focus {
   outline: none;
   border-color: var(--blue);
-  background: #fff;
-  box-shadow: 0 0 0 3px rgba(49, 130, 246, 0.12);
+  background: var(--card);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 0.12%, transparent);
 }
 
 .auth-field input::placeholder {
-  color: #b0b8c1;
+  color: var(--sub);
   font-weight: 500;
 }
 
@@ -7645,7 +7744,7 @@ textarea {
   padding: 10px 12px;
   border-radius: 11px;
   background: var(--up-soft);
-  color: #c92a3a;
+  color: var(--down);
   font-size: 12px;
   font-weight: 700;
   line-height: 1.45;
@@ -7658,7 +7757,7 @@ textarea {
   border: 0;
   border-radius: 14px;
   background: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 15.5px;
   font-weight: 900;
   letter-spacing: -0.4px;
@@ -7713,7 +7812,7 @@ textarea {
   height: 56px;
   border-radius: 17px;
   object-fit: cover;
-  background: #eff4fb;
+  background: var(--accent-soft);
 }
 
 .auth-gate {
@@ -7724,7 +7823,7 @@ textarea {
   -webkit-overflow-scrolling: touch;
   padding: calc(26px + env(safe-area-inset-top)) 18px calc(26px + env(safe-area-inset-bottom));
   background:
-    radial-gradient(680px 320px at 50% -6%, #ffffff 0%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(680px 320px at 50% -6%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
     var(--bg);
 }
 
@@ -7749,8 +7848,8 @@ textarea {
   height: 64px;
   border-radius: 19px;
   object-fit: cover;
-  background: #eff4fb;
-  box-shadow: 0 8px 22px -10px rgba(17, 24, 39, 0.4);
+  background: var(--accent-soft);
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.4);
 }
 
 .auth-gate-hero h1 {
@@ -7791,7 +7890,7 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 24px;
   background: var(--card);
-  box-shadow: 0 18px 44px -28px rgba(17, 24, 39, 0.4);
+  box-shadow: 0 18px 44px -28px rgba(0, 0, 0, 0.4);
 }
 
 .auth-gate-card .auth-tabs {
@@ -7800,17 +7899,17 @@ textarea {
 
 /* ---------- 관리자 메뉴 행 ---------- */
 .menu-row.admin {
-  border-color: #ddd7ff;
-  background: linear-gradient(180deg, #f8f6ff 0%, #fff 100%);
+  border-color: var(--line);
+  background: linear-gradient(180deg, var(--card) 0%, var(--card) 100%);
 }
 
 .menu-row.admin .menu-emoji {
-  background: #ece8ff;
+  background: var(--accent-soft);
 }
 
 .menu-hot.admin {
-  background: #ece8ff;
-  color: #5b46d9;
+  background: var(--accent-soft);
+  color: var(--accent-2);
 }
 
 /* ---------- 관리자 대시보드 ---------- */
@@ -7877,7 +7976,7 @@ textarea {
   padding: 0 13px;
   border: 1px solid var(--line);
   border-radius: 11px;
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 800;
@@ -7984,7 +8083,7 @@ textarea {
   padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 13px;
-  background: #fff;
+  background: var(--card);
 }
 
 .admin-search span {
@@ -8008,7 +8107,7 @@ textarea {
 }
 
 .admin-search input::placeholder {
-  color: #aab2bd;
+  color: var(--sub);
   font-weight: 500;
 }
 
@@ -8041,7 +8140,7 @@ textarea {
   padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 700;
@@ -8051,7 +8150,7 @@ textarea {
 .admin-filters button.on {
   border-color: transparent;
   background: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .admin-list {
@@ -8085,7 +8184,7 @@ textarea {
   width: 38px;
   height: 38px;
   border-radius: 12px;
-  background: #eef1f4;
+  background: var(--line);
   color: var(--ink-2);
   display: grid;
   place-items: center;
@@ -8095,8 +8194,8 @@ textarea {
 }
 
 .admin-avatar.admin {
-  background: #ece8ff;
-  color: #5b46d9;
+  background: var(--accent-soft);
+  color: var(--accent-2);
 }
 
 .admin-user-id {
@@ -8141,7 +8240,7 @@ textarea {
 
 .admin-auto.on {
   background: var(--green-soft);
-  color: #0e8a52;
+  color: var(--up);
 }
 
 .admin-user-meta {
@@ -8160,13 +8259,13 @@ textarea {
 }
 
 .admin-chip.bitget {
-  background: #e9fbfd;
-  color: #0b7f8c;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .admin-chip.binance {
   background: var(--amber-soft);
-  color: #9a6600;
+  color: var(--amber);
 }
 
 .admin-chip.connected {
@@ -8175,8 +8274,8 @@ textarea {
 }
 
 .admin-chip.equity {
-  background: #f4f1ff;
-  color: #5b46d9;
+  background: var(--accent-soft);
+  color: var(--accent-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -8198,7 +8297,7 @@ textarea {
   padding: 32px 18px;
   border: 1px dashed var(--line);
   border-radius: 18px;
-  background: #fff;
+  background: var(--card);
   text-align: center;
 }
 
@@ -8224,8 +8323,8 @@ textarea {
 
 .admin-empty.error {
   border-style: solid;
-  border-color: #ffd9dd;
-  background: #fffafb;
+  border-color: var(--down-soft);
+  background: var(--down-soft);
 }
 
 .admin-note {
@@ -8324,7 +8423,7 @@ textarea {
 
 .propr-account.passed {
   border-color: rgba(18, 183, 106, 0.35);
-  background: linear-gradient(180deg, #f4fbf7 0%, #ffffff 60%);
+  background: linear-gradient(180deg, var(--card) 0%, var(--card) 60%);
 }
 
 .propr-account.breached {
@@ -8388,7 +8487,7 @@ textarea {
 
 .propr-reset {
   border: 0;
-  background: #fff;
+  background: var(--card);
   color: var(--sub);
   font-size: 9.5px;
   font-weight: 800;
@@ -8511,7 +8610,7 @@ textarea {
   color: var(--ink);
   text-align: right;
   font-variant-numeric: tabular-nums;
-  background: #fff;
+  background: var(--card);
 }
 
 .propr-daystart em {
@@ -8564,7 +8663,7 @@ textarea {
   font-style: normal;
   font-size: 8.5px;
   font-weight: 800;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--blue);
   border-radius: 4px;
   padding: 1px 3px;
@@ -8627,7 +8726,7 @@ textarea {
 }
 
 .propr-card.top {
-  border-color: rgba(49, 130, 246, 0.18);
+  border-color: color-mix(in srgb, var(--accent) 0.18%, transparent);
 }
 
 /* 차트는 카드 폭이 넓어도 캔들 비율이 흐트러지지 않게 최대 폭을 둔다(데스크톱). */
@@ -8816,7 +8915,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: #fcfdff;
+  background: var(--card-2);
 }
 
 .propr-guide-head {
@@ -8850,7 +8949,7 @@ textarea {
   gap: 1px;
   padding: 8px 9px;
   border-radius: 11px;
-  background: #fff;
+  background: var(--card);
   box-shadow: var(--shadow-sm);
   min-width: 0;
 }
@@ -8892,7 +8991,7 @@ textarea {
 .propr-warn {
   font-size: 10px;
   font-weight: 700;
-  color: #7a5000;
+  color: var(--amber);
   background: var(--amber-soft);
   border-radius: 9px;
   padding: 6px 8px;
@@ -8955,7 +9054,7 @@ textarea {
   margin-top: 12px;
   padding: 11px 13px;
   border-radius: 14px;
-  background: linear-gradient(135deg, #eef5ff 0%, #f7fbff 100%);
+  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--accent-soft) 100%);
   color: var(--blue-2);
   font-size: 12.5px;
   font-weight: 800;
@@ -9248,11 +9347,11 @@ textarea {
   padding: 12px;
   border-radius: 14px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
 }
 
 .dna-cooldown.on {
-  border-color: rgba(49, 130, 246, 0.35);
+  border-color: color-mix(in srgb, var(--accent) 0.35%, transparent);
   background: var(--blue-soft);
 }
 
@@ -9326,7 +9425,7 @@ textarea {
 .dna-side-bar {
   height: 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--overlay);
   overflow: hidden;
 }
 
@@ -9430,7 +9529,7 @@ textarea {
 }
 
 .magnet-card.down {
-  border-color: rgba(49, 130, 246, 0.16);
+  border-color: color-mix(in srgb, var(--accent) 0.16%, transparent);
 }
 
 .magnet-head {
@@ -9527,7 +9626,7 @@ textarea {
 }
 
 .magnet-gauge.up .magnet-gauge-track span {
-  background: linear-gradient(90deg, #ff8a95, var(--up));
+  background: linear-gradient(90deg, var(--down), var(--up));
 }
 
 .magnet-gauge.down .magnet-gauge-track span {
@@ -9833,7 +9932,7 @@ textarea {
   text-align: center;
   padding: 3px 0;
   border-radius: 7px;
-  background: #fff;
+  background: var(--card);
   color: var(--sub);
   white-space: nowrap;
 }
@@ -9858,7 +9957,7 @@ textarea {
   flex: 1;
   height: 6px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--card);
   overflow: hidden;
 }
 
@@ -9924,7 +10023,7 @@ textarea {
   align-items: center;
   padding: 8px 9px;
   border-radius: 10px;
-  background: #fff;
+  background: var(--card);
   margin-bottom: 5px;
   font-variant-numeric: tabular-nums;
 }
@@ -9932,7 +10031,7 @@ textarea {
 .sec-coin-role {
   font-size: 8.5px;
   font-weight: 800;
-  color: #fff;
+  color: var(--bg);
   background: var(--sub);
   border-radius: 6px;
   padding: 3px 0;
@@ -9979,7 +10078,7 @@ textarea {
   font-size: 9px;
   font-weight: 700;
   color: var(--ink-2);
-  background: #fff;
+  background: var(--card);
   border-radius: 7px;
   padding: 4px 7px;
   font-variant-numeric: tabular-nums;
@@ -10188,7 +10287,7 @@ textarea {
   padding: 7px 10px;
   font-size: 12px;
   color: var(--ink);
-  background: #fff;
+  background: var(--card);
 }
 
 .whale-search:focus {
@@ -10241,7 +10340,7 @@ textarea {
 }
 
 .whale-row.sell.huge {
-  background: linear-gradient(90deg, rgba(49, 130, 246, 0.08), rgba(49, 130, 246, 0));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 0.08%, transparent), color-mix(in srgb, var(--accent) 0%, transparent));
 }
 
 .whale-time {
@@ -10318,7 +10417,7 @@ textarea {
   white-space: nowrap;
   font-size: 9px;
   font-weight: 800;
-  color: #fff;
+  color: var(--bg);
   background: var(--ink);
   border-radius: 5px;
   padding: 1px 4px;
@@ -10685,21 +10784,21 @@ textarea {
   min-width: 0;
   border: 0;
   background: transparent;
-  color: #fff;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 600;
   outline: none;
 }
 
 .menu-search input::placeholder {
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--sub);
   font-weight: 500;
 }
 
 .menu-search-clear {
   border: 0;
   background: rgba(255, 255, 255, 0.22);
-  color: #fff;
+  color: var(--ink);
   width: 20px;
   height: 20px;
   border-radius: 50%;
@@ -10720,7 +10819,7 @@ textarea {
   gap: 5px;
   border: 1px solid rgba(255, 255, 255, 0.26);
   background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  color: var(--ink);
   border-radius: 999px;
   padding: 6px 11px;
   font-size: 11.5px;
@@ -10739,14 +10838,14 @@ textarea {
 }
 
 .menu-chip.on {
-  background: #fff;
-  color: var(--blue-2);
-  border-color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
 }
 
 .menu-chip.on i {
-  background: var(--blue-soft);
-  color: var(--blue-2);
+  background: color-mix(in srgb, var(--on-accent) 16%, transparent);
+  color: var(--on-accent);
 }
 
 .menu-finder-summary {
@@ -10761,7 +10860,7 @@ textarea {
 .menu-reset {
   border: 0;
   background: rgba(255, 255, 255, 0.2);
-  color: #fff;
+  color: var(--ink);
   font-size: 10.5px;
   font-weight: 700;
   border-radius: 999px;
@@ -10826,7 +10925,7 @@ textarea {
 }
 
 .alerts-service.on {
-  color: #0a7a45;
+  color: var(--up);
   background: var(--green-soft);
 }
 
@@ -10841,15 +10940,15 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 10px 11px;
-  background: #fff;
+  background: var(--card);
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
 .alerts-channel.on {
-  border-color: rgba(49, 130, 246, 0.35);
-  background: linear-gradient(180deg, #f7fbff 0%, #fff 100%);
+  border-color: color-mix(in srgb, var(--accent) 0.35%, transparent);
+  background: linear-gradient(180deg, var(--accent-soft) 0%, var(--card) 100%);
 }
 
 .alerts-channel-head {
@@ -10932,7 +11031,7 @@ textarea {
 .alerts-test-btn {
   align-self: flex-start;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   color: var(--ink-2);
   border-radius: 8px;
   font-size: 10.5px;
@@ -10948,7 +11047,7 @@ textarea {
 }
 
 .alerts-hint.warn {
-  color: #b45309;
+  color: var(--amber);
   background: var(--amber-soft);
   border-radius: 10px;
   padding: 8px 10px;
@@ -10966,7 +11065,7 @@ textarea {
 }
 
 .alerts-note.warn {
-  color: #b42318;
+  color: var(--down);
   background: var(--up-soft);
 }
 
@@ -11013,7 +11112,7 @@ textarea {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--ink);
-  background: #fff;
+  background: var(--card);
   width: 100%;
   outline: none;
 }
@@ -11029,7 +11128,7 @@ textarea {
   border: 0;
   border-radius: 11px;
   background: var(--blue);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 13px;
   font-weight: 800;
 }
@@ -11060,7 +11159,7 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 10px 11px;
-  background: #fff;
+  background: var(--card);
 }
 
 .alert-row.done {
@@ -11227,13 +11326,13 @@ textarea {
 .macro-card {
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: var(--card);
   overflow: hidden;
 }
 
 .macro-card.soon {
-  border-color: rgba(49, 130, 246, 0.45);
-  box-shadow: 0 0 0 3px rgba(49, 130, 246, 0.08);
+  border-color: color-mix(in srgb, var(--accent) 0.45%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 0.08%, transparent);
 }
 
 .macro-card-head {
@@ -11285,12 +11384,12 @@ textarea {
 }
 
 .macro-tag.inflation {
-  color: #b42318;
+  color: var(--down);
   background: var(--up-soft);
 }
 
 .macro-tag.jobs {
-  color: #0a7a45;
+  color: var(--up);
   background: var(--green-soft);
 }
 
@@ -11301,7 +11400,7 @@ textarea {
 
 .macro-tag.growth,
 .macro-tag.consumer {
-  color: #8a5a00;
+  color: var(--amber);
   background: var(--amber-soft);
 }
 
@@ -11325,7 +11424,7 @@ textarea {
 }
 
 .macro-card.soon .macro-countdown {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--blue);
 }
 
@@ -11360,7 +11459,7 @@ textarea {
 
 .macro-verdict.mixed,
 .macro-chip.mixed {
-  color: #8a5a00;
+  color: var(--amber);
   background: var(--amber-soft);
 }
 
@@ -11436,7 +11535,7 @@ textarea {
 .macro-scenario {
   border: 1px solid var(--line);
   border-radius: 11px;
-  background: #fff;
+  background: var(--card);
   padding: 8px 10px;
   margin-bottom: 6px;
 }
@@ -11509,7 +11608,7 @@ textarea {
   align-items: center;
   gap: 5px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   border-radius: 999px;
   padding: 6px 10px;
   font-size: 11px;
@@ -11524,11 +11623,11 @@ textarea {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #cfd4da;
+  background: var(--line);
 }
 
 .settings-alert-chip.on {
-  border-color: rgba(49, 130, 246, 0.35);
+  border-color: color-mix(in srgb, var(--accent) 0.35%, transparent);
   color: var(--blue-2);
   background: var(--blue-soft);
 }
@@ -11569,4 +11668,250 @@ textarea {
   .macro-day-label {
     grid-column: span 2;
   }
+}
+
+/* =========================================================================
+   🛡️ 관리자 대시보드 — 실시간 포지션 모니터링 (v1.6.0)
+   ========================================================================= */
+
+.admin-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: var(--card-2);
+  color: var(--sub);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.admin-live.on {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.admin-live em {
+  font-style: normal;
+  font-weight: 700;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--sub);
+}
+
+.admin-live-dot.on {
+  background: var(--up);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 22%, transparent);
+  animation: admin-live-pulse 2s ease-in-out infinite;
+}
+
+@keyframes admin-live-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.admin-stat > em.up {
+  color: var(--up);
+}
+
+.admin-stat > em.down {
+  color: var(--down);
+}
+
+.admin-chip.up {
+  color: var(--up);
+  border-color: color-mix(in srgb, var(--up) 42%, transparent);
+  background: var(--up-soft);
+}
+
+.admin-chip.down {
+  color: var(--down);
+  border-color: color-mix(in srgb, var(--down) 42%, transparent);
+  background: var(--down-soft);
+}
+
+.admin-chip.pos-count {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  background: var(--accent-soft);
+}
+
+.admin-user.has-pos {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+}
+
+.admin-pos-list {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-pos {
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--card-2);
+  padding: 9px 11px;
+}
+
+.admin-pos.long {
+  border-left-color: var(--up);
+}
+
+.admin-pos.short {
+  border-left-color: var(--down);
+}
+
+.admin-pos-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.admin-pos-sym {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: -0.3px;
+  color: var(--ink);
+}
+
+.admin-pos-side {
+  font-size: 10px;
+  font-weight: 800;
+  border-radius: 5px;
+  padding: 2px 6px;
+  letter-spacing: -0.2px;
+}
+
+.admin-pos-side.long {
+  color: var(--up);
+  background: var(--up-soft);
+}
+
+.admin-pos-side.short {
+  color: var(--down);
+  background: var(--down-soft);
+}
+
+.admin-pos-lev {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--sub);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+
+.admin-pos-pnl {
+  margin-left: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-pos-pnl.up {
+  color: var(--up);
+}
+
+.admin-pos-pnl.down {
+  color: var(--down);
+}
+
+.admin-pos-pnl em {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  opacity: 0.9;
+}
+
+.admin-pos-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 10px;
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--sub);
+  letter-spacing: -0.1px;
+}
+
+.admin-pos-grid b {
+  color: var(--ink-2);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-pos-empty {
+  margin: 0;
+  font-size: 11px;
+  color: var(--sub);
+}
+
+@media (min-width: 560px) {
+  .admin-pos-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ---------- 거래소 선택 카드 지원 배지 (v1.6.0) ---------- */
+.exchange-option-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.exchange-option-badges i {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card-2);
+  color: var(--sub);
+}
+
+/* 지원 배지는 카드의 브랜드 색을 따른다 — 바이낸스 골드 / 비트겟 시안 */
+.exchange-option.binance .exchange-option-badges i,
+[data-exchange-badges='binance'] i {
+  border-color: color-mix(in srgb, #f0b90b 42%, transparent);
+  background: rgba(240, 185, 11, 0.12);
+  color: #fcd535;
+}
+
+.exchange-option.bitget .exchange-option-badges i,
+[data-exchange-badges='bitget'] i {
+  border-color: color-mix(in srgb, #00f0ff 40%, transparent);
+  background: rgba(0, 240, 255, 0.1);
+  color: #00f0ff;
+}
+
+.exchange-option-badges i.auto {
+  font-weight: 900;
 }

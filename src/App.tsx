@@ -29,6 +29,7 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './l
 import { EXCHANGES, loadExchange, saveExchange, type Exchange } from './lib/exchange';
 import { recommendLeverage } from './lib/profile';
 import { planRiskSave } from './lib/settingsSync';
+import { positionSummariesOf } from './lib/accountSync';
 import { pickJournalTrades, tradesFromJournal } from './lib/tradeDnaSource';
 import { gateStage } from './lib/gate';
 
@@ -39,6 +40,17 @@ export default function App() {
   /** 거래소 선택 — null 이면 아직 고르지 않은 첫 방문(선택 화면을 먼저 보여준다) */
   const [exchange, setExchange] = useState<Exchange | null>(() => loadExchange());
   const [exchangeSheet, setExchangeSheet] = useState(false);
+  /**
+   * 🎨 거래소별 테마 (v1.6.0) — 바이낸스는 골드&차콜, 비트겟은 시안&옵시디언.
+   *  · `data-exchange` 를 html 에 걸면 styles.css 의 `[data-exchange=...]` 변수 전체가 바뀐다.
+   *  · 첫 방문(계정·거래소 선택 화면)은 비트겟 테마를 기본으로 쓴다.
+   */
+  useEffect(() => {
+    const theme = exchange ?? 'bitget';
+    document.documentElement.setAttribute('data-exchange', theme);
+    document.body?.setAttribute('data-exchange', theme);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'binance' ? '#0b0e11' : '#090c12');
+  }, [exchange]);
   const [tab, setTab] = useState<Tab>('scanner');
   const [shareSignal, setShareSignal] = useState<Signal | null>(null);
   const [update, setUpdate] = useState<{ version: string; apkUrl: string | null; htmlUrl: string } | null>(
@@ -107,10 +119,11 @@ export default function App() {
   );
 
   const autoTrade = useAutoTrade({
-    // 자동매매·원클릭 주문은 **비트겟 계좌 전용** — 바이낸스 모드에서는 시그널을 감시 대상에서 뺀다.
-    // (바이낸스 시그널로 비트겟 주문이 나가는 사고를 원천 차단)
-    signals: exchange === 'bitget' ? state.signals : [],
-    paused: exchange !== 'bitget',
+    // v1.6.0 — 비트겟·바이낸스 **모두** 자동매매. 훅은 지금 거래소의 키·계좌·감시만 보므로
+    // 바이낸스 시그널로 비트겟 주문이(또는 그 반대가) 나가지 않는다.
+    exchange: exchange ?? 'bitget',
+    signals: state.signals,
+    paused: false,
     contracts: state.contracts,
     // 잔고(equity)와 종목 최대 배율을 함께 넘겨 잔고 구간별 유동 레버리지를 쓴다(v1.5.6)
     leverageFor: (signal, equity) =>
@@ -125,6 +138,15 @@ export default function App() {
    *    잔고는 자주 흔들리므로 2자리 반올림·1.2초 디바운스로 요청을 줄인다(useConnectionSync).
    *    API Key/Secret/Passphrase 는 payload 화이트리스트 밖이라 전송되지 않는다.
    */
+  /** 관리자 대시보드에 보일 포지션 요약 — API 키·주문 원문은 담지 않는다(v1.6.0) */
+  const connectionPositions = useMemo(() => positionSummariesOf(autoTrade.positions), [autoTrade.positions]);
+  const connectionUnrealized = useMemo(() => {
+    if (connectionPositions.length) {
+      return Math.round(connectionPositions.reduce((sum, p) => sum + p.unrealizedPnl, 0) * 100) / 100;
+    }
+    return autoTrade.accountBase.unrealizedPL ?? null;
+  }, [connectionPositions, autoTrade.accountBase.unrealizedPL]);
+
   useConnectionSync({
     auth,
     exchange,
@@ -132,6 +154,8 @@ export default function App() {
     apiConnected: autoTrade.keys.hasKeys,
     autotradeEnabled: autoTrade.config.enabled,
     equity: autoTrade.accountBase.equity,
+    positions: connectionPositions,
+    unrealizedPnl: connectionUnrealized,
   });
 
   // 🔔 새 시그널 → 핸드폰 알림 (첫 스캔 결과는 기준선으로만 기록)
@@ -317,10 +341,9 @@ export default function App() {
   }
 
   const exchangeMeta = EXCHANGES[exchange];
-  const bitgetMode = exchange === 'bitget';
 
   return (
-    <div className="app">
+    <div className={`app theme-${exchange}`} data-app-exchange={exchange}>
       <header className="app-bar">
         <div className="app-bar-inner">
           <div className="brand">
@@ -442,14 +465,12 @@ export default function App() {
             myTrades={myTrades.entries}
             onToggleMyTrade={myTrades.toggle}
             onQuickOrder={
-              // 바이낸스 모드는 탐지 전용 — 비트겟 계좌로 주문이 나가지 않도록 버튼 자체를 숨긴다.
-              bitgetMode
-                ? (s) => {
-                    void autoTrade.quickOrder(s).then((res) => {
-                      if (!res.ok) window.alert(res.message);
-                    });
-                  }
-                : undefined
+              // v1.6.0 — 두 거래소 모두 주문 가능. 주문은 지금 선택된 거래소 계좌로만 나간다.
+              (s) => {
+                void autoTrade.quickOrder(s).then((res) => {
+                  if (!res.ok) window.alert(res.message);
+                });
+              }
             }
             quickOrderMode={autoTrade.tradeMode.mode}
             quickOrderSymbol={autoTrade.busy?.startsWith('order:') ? autoTrade.busy.slice(6) : null}

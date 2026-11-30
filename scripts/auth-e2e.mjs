@@ -557,8 +557,8 @@ const run = async () => {
   const firstConn = state.requests.find((r) => r.path === '/rest/v1/cota_connections' && r.method === 'POST');
   const connKeys = Object.keys(firstConn?.body?.[0] ?? {}).sort();
   check(
-    '연결 행 키 = user_id·exchange·mode·api_connected·autotrade_enabled·account_equity·updated_at',
-    connKeys.join(',') === 'account_equity,api_connected,autotrade_enabled,exchange,mode,updated_at,user_id',
+    '연결 행 키 = 9개(포지션 요약·미실현 손익 포함, v1.6.0)',
+    connKeys.join(',') === 'account_equity,api_connected,autotrade_enabled,exchange,mode,positions_json,unrealized_pnl,updated_at,user_id',
     connKeys.join(','),
   );
   check('보안: 어떤 연결 요청에도 API Key·Secret·Passphrase 원문이 없다', connBodies.every((b) => !/secret|passphrase|api[_-]?key|bg_/i.test(b)), `${connBodies.length}건 검사`);
@@ -667,8 +667,31 @@ const run = async () => {
     6000,
   );
   adminState.connections = [
-    { user_id: 'u-boss', exchange: 'bitget', mode: 'live', api_connected: true, autotrade_enabled: true, account_equity: 5000, updated_at: new Date().toISOString() },
-    { user_id: 'u-trader', exchange: 'binance', mode: 'demo', api_connected: false, autotrade_enabled: false, account_equity: null, updated_at: new Date().toISOString() },
+    {
+      user_id: 'u-boss',
+      exchange: 'bitget',
+      mode: 'live',
+      api_connected: true,
+      autotrade_enabled: true,
+      account_equity: 5000,
+      positions_json: [
+        { symbol: 'BTCUSDT', side: 'long', leverage: 20, entryPrice: 90000, markPrice: 91800, size: 0.02, margin: 90, unrealizedPnl: 36, roePct: 40 },
+        { symbol: 'ETHUSDT', side: 'short', leverage: 10, entryPrice: 3100, markPrice: 3155, size: 0.8, margin: 248, unrealizedPnl: -44, roePct: -17.74 },
+      ],
+      unrealized_pnl: -8,
+      updated_at: new Date().toISOString(),
+    },
+    {
+      user_id: 'u-trader',
+      exchange: 'binance',
+      mode: 'demo',
+      api_connected: false,
+      autotrade_enabled: false,
+      account_equity: null,
+      positions_json: [],
+      unrealized_pnl: null,
+      updated_at: new Date().toISOString(),
+    },
   ];
   await admin.locator('.bottom-nav button[data-tab="menu"]').click();
   await admin.waitForSelector('[data-admin-group]', { timeout: 15000 });
@@ -708,6 +731,49 @@ const run = async () => {
     dash.text.includes('보스') && dash.text.includes('boss@cota.app') && dash.text.includes('관리자') && dash.text.includes('연결됨 · 실거래'),
   );
   check('대시보드 390px 가로 오버플로 0건', !dash.overflow);
+
+  /* v1.6.0 — 유저별 실시간 포지션 */
+  const pos = await admin.evaluate(() => {
+    const boss = [...document.querySelectorAll('[data-admin-row]')].find((el) => el.getAttribute('data-admin-email') === 'boss@cota.app');
+    return {
+      count: boss?.getAttribute('data-admin-pos-count'),
+      rows: [...(boss?.querySelectorAll('[data-admin-pos]') ?? [])].map((el) => ({
+        sym: el.getAttribute('data-admin-pos'),
+        side: el.querySelector('.admin-pos-side')?.textContent?.trim(),
+        text: el.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      })),
+      openCount: document.querySelector('[data-admin-positions]')?.getAttribute('data-admin-positions'),
+      totalPnl: document.querySelector('[data-admin-total-pnl]')?.textContent?.replace(/\s+/g, ' ').trim(),
+      emptyForTrader: !!([...document.querySelectorAll('[data-admin-row]')].find((el) => el.getAttribute('data-admin-email') === 'trader@cota.app')?.querySelector('[data-admin-no-positions]')),
+      live: document.querySelector('[data-admin-live]')?.getAttribute('data-admin-live'),
+    };
+  });
+  check('대시보드: 보유자 카드에 포지션 2건', pos.count === '2' && pos.rows.length === 2, `${pos.count} · ${pos.rows.map((r) => r.sym).join(',')}`);
+  check('대시보드: 종목·롱숏·레버리지·진입/현재가·수량·증거금·손익·ROE 표시', (() => {
+    const btc = pos.rows.find((r) => r.sym === 'BTCUSDT');
+    return !!btc && btc.side === '롱' && /20x/.test(btc.text) && /90,000/.test(btc.text) && /91,800/.test(btc.text) && /\+36\.00/.test(btc.text) && /40\.0%/.test(btc.text);
+  })(), pos.rows[0]?.text);
+  check('대시보드: 요약에 열린 포지션 2개', pos.openCount === '2', String(pos.openCount));
+  check('대시보드: 총 미실현 손익 -8.00 USDT', /-8\.00 USDT/.test(pos.totalPnl ?? ''), pos.totalPnl);
+  check('대시보드: 포지션 없는 유저는 안내 문구', pos.emptyForTrader);
+  check('대시보드: 실시간 자동 갱신 기본 ON', pos.live === 'on', String(pos.live));
+  await admin.screenshot({ path: `${OUT}/141-admin-positions.png` });
+
+  // 10초 자동 갱신 — 켜져 있으면 추가 조회가 일어나고, 끄면 멈춘다
+  const beforeLive = adminState.requests.filter((r) => r.path === '/rest/v1/cota_connections' && r.method === 'GET').length;
+  const autoRefreshed = await waitState(
+    () => adminState.requests.filter((r) => r.path === '/rest/v1/cota_connections' && r.method === 'GET').length > beforeLive,
+    14000,
+  );
+  check('실시간 ON: 10초 안에 자동 재조회', autoRefreshed);
+  await admin.locator('[data-admin-live]').click();
+  const offState = await admin.evaluate(() => document.querySelector('[data-admin-live]')?.getAttribute('data-admin-live'));
+  check('실시간 토글 OFF', offState === 'off', String(offState));
+  const beforeOff = adminState.requests.filter((r) => r.path === '/rest/v1/cota_connections' && r.method === 'GET').length;
+  await admin.waitForTimeout(12000);
+  const afterOff = adminState.requests.filter((r) => r.path === '/rest/v1/cota_connections' && r.method === 'GET').length;
+  check('실시간 OFF: 자동 재조회 없음', afterOff === beforeOff, `${beforeOff} → ${afterOff}`);
+
   await admin.screenshot({ path: `${OUT}/140-admin-dashboard.png` });
 
   await admin.locator('[data-admin-search]').fill('trader');

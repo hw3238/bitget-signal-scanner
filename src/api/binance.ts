@@ -11,7 +11,7 @@
  * 451·CORS·네트워크 실패가 나면 자동으로 ②로 넘어가고, 화면 배지는 어느 쪽에 붙었는지
  * (`바이낸스 선물` / `바이낸스 현물 데이터`)를 솔직하게 표시한다(MARKET_SOURCE_LABEL).
  *
- * 주문은 하지 않는다 — 바이낸스 모드는 시그널 탐지 전용이고 자동매매·원클릭 주문은 비트겟 계좌 전용.
+ * 주문은 이 파일이 하지 않는다 — 자동매매·원클릭 주문은 안드로이드 네이티브의 `BinanceApi`(선물)가 맡는다(v1.6.0).
  */
 import type { Candle, Contract, TF, Ticker } from '../engine/types';
 import { requestGate, sleep } from './rateLimiter';

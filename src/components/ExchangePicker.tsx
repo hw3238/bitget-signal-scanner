@@ -29,6 +29,11 @@ function ExchangeOption({ exchange, current, onPick, markCurrent }: OptionProps)
           {meta.name} <em>({meta.koName})</em>
         </b>
         <span>{meta.desc}</span>
+        {/* 두 거래소 모두 24시간 자동매매 + 실시간 시그널(v1.6.0) */}
+        <span className="exchange-option-badges" data-exchange-badges={exchange}>
+          <i className="auto">'⚡ 24시간 자동매매'</i>
+          <i>실시간 시그널</i>
+        </span>
       </span>
       {markCurrent && active ? (
         <span className="exchange-option-badge" data-exchange-current>
@@ -61,7 +66,7 @@ export function ExchangeGate({ onPick }: { onPick: (exchange: Exchange) => void 
           ))}
         </div>
         <div className="exchange-gate-foot">
-          <b>바이낸스</b>는 USDT 마켓 시그널·급등 탐지, <b>비트겟</b>은 시그널에 더해 24시간 자동매매까지.
+          두 거래소 모두 <b>실시간 시그널 · 24시간 자동매매</b>를 지원해요. 고른 거래소의 마켓만 따로 스캔합니다.
         </div>
       </div>
     </div>

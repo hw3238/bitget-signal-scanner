@@ -1,7 +1,7 @@
 {
   "name": "bitget-signal-scanner",
   "private": true,
-  "version": "1.5.8",
+  "version": "1.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
@@ -36,7 +36,8 @@
     "check:native": "bash scripts/native-check.sh",
     "binance-e2e": "node scripts/binance-e2e.mjs",
     "propr-e2e": "node scripts/propr-e2e.mjs",
-    "live-innovations": "node scripts/live-innovations-check.mjs"
+    "live-innovations": "node scripts/live-innovations-check.mjs",
+    "theme-shots": "node scripts/theme-shots.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.3",

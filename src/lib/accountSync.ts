@@ -19,18 +19,94 @@ export const CONNECTION_FIELDS = [
   'api_connected',
   'autotrade_enabled',
   'account_equity',
+  'positions_json',
+  'unrealized_pnl',
   'updated_at',
 ] as const;
+
+/**
+ * 관리자 대시보드에 보이는 **포지션 요약** — API 키·주문 원문은 들어가지 않는다.
+ *  · 거래소 포지션을 그대로 옮기지 않고 아래 9개 숫자·문자만 골라 만든다.
+ *  · 진입가·현재가·수량·증거금·미실현손익·ROE% 는 관리자가 손익 변화를 판단하는 최소 정보.
+ */
+export interface PositionSummary {
+  symbol: string;
+  side: 'long' | 'short';
+  leverage: number;
+  entryPrice: number;
+  markPrice: number;
+  size: number;
+  margin: number;
+  unrealizedPnl: number;
+  /** 수익률(%) — 증거금 대비. 증거금이 0이면 0 */
+  roePct: number;
+}
+
+/** 한 계정이 동시에 들 수 있는 포지션 요약 상한 — payload·화면 크기를 묶어 둔다 */
+export const POSITION_SUMMARY_LIMIT = 12;
+
+/** 포지션 원본(거래소 응답·앱 브리지) → 요약. 숫자가 아니면 0. */
+export function positionSummaryOf(input: {
+  symbol?: unknown;
+  side?: unknown;
+  holdSide?: unknown;
+  leverage?: unknown;
+  entryPrice?: unknown;
+  openPriceAvg?: unknown;
+  markPrice?: unknown;
+  size?: unknown;
+  total?: unknown;
+  margin?: unknown;
+  marginSize?: unknown;
+  unrealizedPnl?: unknown;
+  unrealizedPL?: unknown;
+  roePct?: unknown;
+}): PositionSummary {
+  const num = (v: unknown) => {
+    const n = Number(v ?? 0);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const sideRaw = String(input.side ?? input.holdSide ?? 'long').toLowerCase();
+  const size = num(input.size ?? input.total);
+  const margin = Math.abs(num(input.margin ?? input.marginSize));
+  const pnl = num(input.unrealizedPnl ?? input.unrealizedPL);
+  const givenRoe = input.roePct;
+  const roePct = givenRoe != null && Number.isFinite(Number(givenRoe)) ? Number(givenRoe) : margin > 0 ? (pnl / margin) * 100 : 0;
+  return {
+    symbol: String(input.symbol ?? '').toUpperCase(),
+    side: sideRaw === 'short' || sideRaw === 'sell' ? 'short' : 'long',
+    leverage: Math.max(0, Math.round(num(input.leverage))),
+    entryPrice: num(input.entryPrice ?? input.openPriceAvg),
+    markPrice: num(input.markPrice),
+    size,
+    margin,
+    unrealizedPnl: pnl,
+    roePct: Math.round(roePct * 100) / 100,
+  };
+}
+
+/** 요약 목록 — 계좌 크기·개수 상한, 빈 종목 제외 */
+export function positionSummariesOf(rows: ReadonlyArray<Parameters<typeof positionSummaryOf>[0]> | null | undefined): PositionSummary[] {
+  if (!rows?.length) return [];
+  return rows
+    .map(positionSummaryOf)
+    .filter((p) => !!p.symbol)
+    .slice(0, POSITION_SUMMARY_LIMIT);
+}
 
 export interface ConnectionInput {
   exchange: string;
   mode: 'demo' | 'live';
-  /** 비트겟 API 키가 이 기기에 저장돼 있는가 (원문 아님, 불리언) */
+  /** 이 기기에 API 키가 저장돼 있는가 (원문 아님, 불리언) */
   apiConnected: boolean;
   /** 자동매매 스위치가 켜져 있는가 */
   autotradeEnabled: boolean;
   /** 계좌 총 자산(USDT) — 모르면 0/null */
   equity: number | null;
+  /** 현재 보유 포지션 요약 — 없으면 빈 배열 */
+  positions?: PositionSummary[];
+  /** 전체 미실현 손익 합계(USDT) */
+  unrealizedPnl?: number | null;
 }
 
 export type ConnectionPayload = {
@@ -40,6 +116,8 @@ export type ConnectionPayload = {
   api_connected: boolean;
   autotrade_enabled: boolean;
   account_equity: number | null;
+  positions_json: PositionSummary[];
+  unrealized_pnl: number | null;
   updated_at: string;
 };
 
@@ -58,6 +136,7 @@ export function connectionPayload(
   updatedAt: string,
 ): ConnectionPayload {
   const equity = Number(input.equity ?? 0);
+  const pnl = Number(input.unrealizedPnl ?? 0);
   return {
     user_id: userId,
     exchange: input.exchange === 'binance' ? 'binance' : 'bitget',
@@ -65,6 +144,23 @@ export function connectionPayload(
     api_connected: !!input.apiConnected,
     autotrade_enabled: !!input.autotradeEnabled,
     account_equity: Number.isFinite(equity) && equity > 0 ? round2(equity) : null,
+    // 빈 배열도 그대로 보낸다 — 포지션을 다 닫았을 때 관리자 화면이 즉시 비워져야 한다.
+    positions_json: (input.positions ?? []).slice(0, POSITION_SUMMARY_LIMIT).map((p) => {
+      // 화면·브리지가 준 원본을 다시 요약해 심볼 대문자·9개 필드만 남긴다(키 원문 유입 차단).
+      const row = positionSummaryOf(p);
+      return {
+        symbol: row.symbol,
+        side: row.side,
+        leverage: row.leverage,
+        entryPrice: round2(row.entryPrice),
+        markPrice: round2(row.markPrice),
+        size: round2(row.size),
+        margin: round2(row.margin),
+        unrealizedPnl: round2(row.unrealizedPnl),
+        roePct: round2(row.roePct),
+      };
+    }),
+    unrealized_pnl: Number.isFinite(pnl) ? round2(pnl) : null,
     updated_at: updatedAt,
   };
 }
@@ -85,13 +181,23 @@ export function connectionChanged(prev: ConnectionPayload | null, next: Connecti
     prev.mode !== next.mode ||
     prev.api_connected !== next.api_connected ||
     prev.autotrade_enabled !== next.autotrade_enabled ||
-    prev.account_equity !== next.account_equity
+    prev.account_equity !== next.account_equity ||
+    prev.unrealized_pnl !== next.unrealized_pnl ||
+    JSON.stringify(prev.positions_json) !== JSON.stringify(next.positions_json)
   );
 }
 
 export function connectionSignature(payload: ConnectionPayload | null): string {
   if (!payload) return '';
-  return [payload.exchange, payload.mode, payload.api_connected, payload.autotrade_enabled, payload.account_equity].join('|');
+  return [
+    payload.exchange,
+    payload.mode,
+    payload.api_connected,
+    payload.autotrade_enabled,
+    payload.account_equity,
+    payload.unrealized_pnl,
+    JSON.stringify(payload.positions_json),
+  ].join('|');
 }
 
 /* ------------------------------------------------------------------ */
@@ -110,6 +216,10 @@ export interface AdminUserRow {
   apiConnected: boolean;
   autotradeEnabled: boolean;
   equity: number | null;
+  /** 현재 보유 포지션 요약(v1.6.0) — 없으면 빈 배열 */
+  positions: PositionSummary[];
+  /** 전체 미실현 손익 합계(USDT) */
+  unrealizedPnl: number | null;
   updatedAt: string | null;
 }
 
@@ -130,6 +240,11 @@ export function buildAdminRows(profiles: Profile[], connections: ConnectionRow[]
       apiConnected: !!c?.apiConnected,
       autotradeEnabled: !!c?.autotradeEnabled,
       equity: c && Number.isFinite(c.accountEquity ?? NaN) ? c.accountEquity : null,
+      positions: c?.positionsJson ?? [],
+      unrealizedPnl:
+        c && c.unrealizedPnl !== null && c.unrealizedPnl !== undefined && Number.isFinite(Number(c.unrealizedPnl))
+          ? Number(c.unrealizedPnl)
+          : null,
       updatedAt: c?.updatedAt ?? null,
     };
   });
@@ -143,6 +258,10 @@ export interface AdminSummary {
   live: number;
   bitget: number;
   binance: number;
+  /** 지금 관리자 화면에서 보이는 전체 포지션 수 */
+  openPositions: number;
+  /** 전체 미실현 손익 합계(USDT) */
+  totalUnrealized: number;
 }
 
 export function adminSummary(rows: AdminUserRow[]): AdminSummary {
@@ -154,6 +273,8 @@ export function adminSummary(rows: AdminUserRow[]): AdminSummary {
     live: 0,
     bitget: 0,
     binance: 0,
+    openPositions: 0,
+    totalUnrealized: 0,
   };
   for (const row of rows) {
     if (row.role === 'admin') summary.admins += 1;
@@ -162,7 +283,10 @@ export function adminSummary(rows: AdminUserRow[]): AdminSummary {
     if (row.mode === 'live') summary.live += 1;
     if (row.exchange === 'bitget') summary.bitget += 1;
     if (row.exchange === 'binance') summary.binance += 1;
+    summary.openPositions += row.positions.length;
+    summary.totalUnrealized += row.unrealizedPnl ?? 0;
   }
+  summary.totalUnrealized = Math.round(summary.totalUnrealized * 100) / 100;
   return summary;
 }
 
@@ -183,7 +307,9 @@ export function filterAdminRows(rows: AdminUserRow[], query: string, filter: Adm
     if (filter === 'autotrade' && !row.autotradeEnabled) return false;
     if (filter === 'admin' && row.role !== 'admin') return false;
     if (!q) return true;
-    return row.nickname.toLowerCase().includes(q) || row.email.toLowerCase().includes(q);
+    if (row.nickname.toLowerCase().includes(q) || row.email.toLowerCase().includes(q)) return true;
+    // 보유 포지션 종목으로도 찾을 수 있다 (BTC · BTCUSDT)
+    return row.positions.some((p) => p.symbol.toLowerCase().includes(q));
   });
 }
 

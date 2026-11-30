@@ -31,9 +31,8 @@ import { openExternalUrl } from '../lib/native';
 interface Props {
   api: AutoTradeApi;
   signals: Signal[];
-  /** 현재 거래소 — 자동매매는 비트겟 계좌 전용이라 바이낸스 모드에서는 안내를 먼저 보여준다 */
+  /** 현재 거래소 — 키·계좌·주문 문구가 이 거래소 기준으로 바뀐다(v1.6.0) */
   exchange: Exchange;
-  /** 바이낸스 모드에서 `Bitget으로 전환` */
   onSwitchExchange: (exchange: Exchange) => void;
 }
 
@@ -58,17 +57,17 @@ const LEVEL_LABEL: Record<string, string> = {
 const LEVERAGE_CAP_CHOICES = [0, 5, 10, 25, 50, 100] as const;
 
 /** 허용 종목 선택별 하단 설명 */
-const SYMBOL_SCOPE_HINT = {
-  crypto: '주식선물 제외 모든 비트겟 코인 선물',
+const SYMBOL_SCOPE_HINT: Record<'crypto' | 'majors' | 'all', string> = {
+  crypto: '주식선물 제외 모든 코인 선물',
   majors: `${MAJOR_SYMBOLS.map((s) => SYMBOL_LABEL[s] ?? s).join(' · ')} 4종만`,
-  all: '주식선물 포함 모든 비트겟 USDT-M 종목',
-} as const;
+  all: '주식선물 포함 모든 USDT-M 종목',
+};
 
 /**
  * 🤖 비트겟 자동매매 — 키 연결 · 안전장치 · 자동/수동 주문 · 로그.
  * 실제 주문은 앱(안드로이드) 네이티브가 넣고, 이 화면은 명령과 결과만 다룬다.
  */
-export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props) {
+export function AutoTradeTab({ api, signals, exchange }: Props) {
   const {
     config,
     keys,
@@ -148,6 +147,10 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
   /** 50% 반익절을 이미 마친 포지션 키 — 네이티브가 기록한 값 */
   const partialDone = useMemo(() => new Set(native?.partialTpDone ?? []), [native?.partialTpDone]);
 
+  /** 거래소별 문구 — 비트겟만 Passphrase·계정 종류(통합/클래식)를 쓴다 */
+  const meta = EXCHANGES[exchange];
+  const isBitget = exchange === 'bitget';
+
   const notify = (text: string) => {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     setToast(text);
@@ -195,31 +198,11 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
     <div className="tab autotrade-tab" data-auto-root>
       {toast && <div className="auto-toast">{toast}</div>}
 
-      {exchange !== 'bitget' && (
-        <section className="exchange-only-note" data-auto-bitget-only>
-          <div className="exchange-only-copy">
-            <b>자동매매·원클릭 주문은 Bitget 계좌 전용입니다</b>
-            <p>
-              지금은 <b>{EXCHANGES[exchange].koName}</b> 모드 — 시그널 탐지만 동작하고 주문은 나가지 않습니다.
-              24시간 자동매매를 쓰려면 비트겟으로 전환하세요.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="exchange-only-btn"
-            data-switch-bitget
-            onClick={() => onSwitchExchange('bitget')}
-          >
-            Bitget으로 전환
-          </button>
-        </section>
-      )}
-
       {/* ---------- 상태 ---------- */}
       <section className={`auto-hero ${badge.tone}`} data-auto-hero>
         <div className="auto-hero-top">
           <div>
-            <div className="auto-eyebrow">🤖 비트겟 자동매매</div>
+            <div className="auto-eyebrow">🤖 {meta.koName} 자동매매</div>
             <h2 data-auto-badge>{badge.label}</h2>
             <p>
               {config.enabled
@@ -333,10 +316,10 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
 
       {api.bridgeMissing && (
         <div className="auto-note danger" data-auto-bridge-missing>
-          <b>앱 업데이트가 필요합니다 (v1.5.0+)</b>
+          <b>앱 업데이트가 필요합니다 (v1.6.0+)</b>
           <p>
-            지금 설치된 COTA 앱에는 자동매매 네이티브 기능이 없습니다. 아래 버튼으로 v1.5.0 이상 APK를 설치하면
-            키 연결과 24시간 감시가 동작합니다. (설치 후 기존 설정·기록은 그대로 유지됩니다)
+            지금 설치된 COTA 앱에는 {meta.koName} 자동매매 네이티브 기능이 없습니다. 아래 버튼으로 v1.6.0 이상
+            APK를 설치하면 키 연결과 24시간 감시가 동작합니다. (설치 후 기존 설정·기록은 그대로 유지됩니다)
           </p>
           <button type="button" className="auto-primary" onClick={() => void openExternalUrl(APK_DOWNLOAD_URL)}>
             ⬇︎ COTA v{APP_VERSION} APK 받기
@@ -348,7 +331,7 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
         <div className="auto-note" data-auto-browser-note>
           <b>지금은 브라우저입니다 — 모의 시뮬레이션 모드</b>
           <p>
-            실제 주문·24시간 감시는 COTA 안드로이드 앱(v1.5.0+)에서만 동작합니다. 브라우저에서는 같은
+            실제 주문·24시간 감시는 COTA 안드로이드 앱(v1.6.0+)에서만 동작합니다. 브라우저에서는 같은
             안전장치 규칙으로 어떤 시그널이 통과/거부되는지 미리 확인할 수 있어요. API 키는 앱 기기
             안에만 저장되고, 웹뷰로 Secret이 내려오지 않습니다.
           </p>
@@ -358,7 +341,7 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
       {/* ---------- 1. API 키 ---------- */}
       <section className="auto-card" data-auto-keys>
         <header className="auto-card-head">
-          <h3>① 비트겟 API 연결</h3>
+          <h3>① {meta.koName} API 연결</h3>
           <span className={`auto-tag ${keys.hasKeys ? 'ok' : ''}`}>
             {keys.hasKeys ? `연결됨 · ${keys.demo ? '모의투자' : '실거래'}` : '미연결'}
           </span>
@@ -411,13 +394,15 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
               <span>API Key</span>
               <code>{keys.apiKeyMasked || '••••••••'}</code>
             </div>
-            <div className="auto-key-row">
-              <span>Passphrase</span>
-              <code>{keys.passphraseSet ? '•••••••• 저장됨' : '—'}</code>
-            </div>
+            {isBitget && (
+              <div className="auto-key-row">
+                <span>Passphrase</span>
+                <code>{keys.passphraseSet ? '•••••••• 저장됨' : '—'}</code>
+              </div>
+            )}
             <div className="auto-key-row">
               <span>Secret</span>
-              <code>기기 안에만 저장 · 화면에 표시하지 않음</code>
+              <code>{keys.secretSet === false ? '—' : '기기 안에만 저장 · 화면에 표시하지 않음'}</code>
             </div>
             <div className="auto-key-actions">
               <button type="button" onClick={() => void api.testConnection()} disabled={busy === 'test'}>
@@ -430,9 +415,11 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
             {account && (
               <div className={`auto-account ${account.ok ? 'ok' : 'bad'}`} data-auto-account>
                 {account.ok
-                  ? `✓ ${account.demo ? '모의투자' : '실거래'} 연결 · USDT ${fmtUsdt(account.equity)} · 사용 가능 ${fmtUsdt(
+                  ? `✓ ${account.demo ? (isBitget ? '모의투자' : '테스트넷') : '실거래'} 연결 · USDT ${fmtUsdt(account.equity)} · 사용 가능 ${fmtUsdt(
                       account.available,
-                    )} · 평가손익 ${fmtUsdt(account.unrealizedPL)} · ${accountKindLabel(account.accountMode)}`
+                    )} · 평가손익 ${fmtUsdt(account.unrealizedPL)}${
+                      isBitget ? ` · ${accountKindLabel(account.accountMode)}` : ''
+                    }`
                   : `✕ ${account.error ?? '키를 확인해 주세요.'}`}
               </div>
             )}
@@ -445,7 +432,7 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
                 type="text"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                placeholder="예: bg_9f3k…"
+                placeholder={isBitget ? '예: bg_9f3k…' : '바이낸스 API Key'}
                 autoComplete="off"
                 spellCheck={false}
                 data-auto-input="key"
@@ -457,22 +444,24 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
                 type="password"
                 value={secret}
                 onChange={(e) => setSecret(e.target.value)}
-                placeholder="32자리 Secret"
+                placeholder={isBitget ? '32자리 Secret' : '바이낸스 Secret Key'}
                 autoComplete="off"
                 data-auto-input="secret"
               />
             </label>
-            <label className="auto-field">
-              <span>Passphrase</span>
-              <input
-                type="password"
-                value={passphrase}
-                onChange={(e) => setPassphrase(e.target.value)}
-                placeholder="API 발급 때 정한 문구"
-                autoComplete="off"
-                data-auto-input="passphrase"
-              />
-            </label>
+            {isBitget && (
+              <label className="auto-field">
+                <span>Passphrase</span>
+                <input
+                  type="password"
+                  value={passphrase}
+                  onChange={(e) => setPassphrase(e.target.value)}
+                  placeholder="API 발급 때 정한 문구"
+                  autoComplete="off"
+                  data-auto-input="passphrase"
+                />
+              </label>
+            )}
             <button
               type="button"
               className="auto-primary"
@@ -493,17 +482,31 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
         )}
 
         <div className="auto-guide">
-          <b>3줄 발급 가이드</b>
-          <ol>
-            <li>비트겟 앱 → 프로필 → API 관리 → 새 API 키 만들기</li>
-            <li>
-              권한은 <b>선물 거래(읽기/거래)</b>만, <b>출금 권한은 반드시 OFF</b>, IP는 가능하면 내 IP만
-            </li>
-            <li>발급 직후 뜨는 Secret(1회만 표시)과 Passphrase를 위에 붙여넣고 저장</li>
-          </ol>
+          <b>{isBitget ? '3줄 발급 가이드 (비트겟)' : '3줄 발급 가이드 (바이낸스 USDT-M 선물)'}</b>
+          {isBitget ? (
+            <ol>
+              <li>비트겟 앱 → 프로필 → API 관리 → 새 API 키 만들기</li>
+              <li>
+                권한은 <b>선물 거래(읽기/거래)</b>만, <b>출금 권한은 반드시 OFF</b>, IP는 가능하면 내 IP만
+              </li>
+              <li>발급 직후 뜨는 Secret(1회만 표시)과 Passphrase를 위에 붙여넣고 저장</li>
+            </ol>
+          ) : (
+            <ol>
+              <li>바이낸스 → 프로필 → API 관리(API Management) → Create API</li>
+              <li>
+                <b>Enable Futures(선물 거래)</b>만 켜고, <b>출금(Enable Withdrawals)은 반드시 OFF</b>, IP는 가능하면
+                내 IP만
+              </li>
+              <li>
+                발급 직후 뜨는 <b>Secret Key · API Key</b>를 위에 붙여넣고 저장 — Passphrase는 없습니다
+              </li>
+            </ol>
+          )}
           <p className="auto-guide-warn">
             ⚠️ 출금 권한이 켜진 키는 절대 넣지 마세요. 키는 이 기기 저장소에만 남고 COTA 서버로는 전송되지
             않습니다.
+            {!isBitget && ' 모의투자는 바이낸스 선물 테스트넷(testnet.binancefuture.com) 키로 연결할 수 있습니다.'}
           </p>
         </div>
       </section>
@@ -906,8 +909,8 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
       </section>
 
       <div className="feed-note">
-        자동매매는 주문에 손절가(TP/SL)를 함께 걸고, 목표가 50%·+1.0R 도달 시 50%를 먼저 익절한 뒤 남은 절반을
-        본절 근처에서 지킵니다. 1일 손실 한도·중복 진입·동시 포지션도 스스로 막습니다.
+        {meta.koName} 자동매매는 주문에 손절가(TP/SL)를 함께 걸고, 목표가 50%·+1.0R 도달 시 50%를 먼저 익절한 뒤
+        남은 절반을 본절 근처에서 지킵니다. 1일 손실 한도·중복 진입·동시 포지션도 스스로 막습니다.
         그래도 급격한 변동에서는 손실이 계획보다 커질 수 있고, 최종 책임은 본인에게 있습니다. 투자 권유가
         아닙니다. {openSignals.length > 0 && `지금 자동 진입 후보 ${openSignals.length}건.`}
       </div>

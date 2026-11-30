@@ -811,7 +811,7 @@ const storedConfig = (page) => page.evaluate(() => JSON.parse(localStorage.getIt
   const bridgeCount = await page.locator('[data-auto-bridge-missing]').count();
   check(bridgeCount >= 1, '구버전 APK: 업데이트 필요 안내 표시', `${bridgeCount}개`);
   const note = await text(page, '[data-auto-bridge-missing]');
-  check(/v1\.5\.0/.test(note) && /APK/.test(note), '업데이트 안내에 v1.5.0·APK 안내', note.slice(0, 60));
+  check(/v1\.6\.0/.test(note) && /APK/.test(note), '업데이트 안내에 v1.6.0·APK 안내', note.slice(0, 60));
   check(/^(?!.*브라우저)/.test(note), '구버전 APK를 브라우저로 오해하지 않음');
   check(errors.length === 0, '구버전 APK 콘솔 에러 0건', errors.slice(0, 2).join(' | '));
   await page.screenshot({ path: `${OUT}/62-autotrade-old-apk.png`, fullPage: true }).catch(() => {});
@@ -1113,7 +1113,7 @@ const readSymbolUi = (page) =>
   const fresh = await readSymbolUi(page);
   check(fresh.stored === 'crypto' && fresh.onCrypto, '허용 종목 기본값 = 전체 코인(crypto)', fresh.stored);
   check(fresh.buttons === 3, '허용 종목 3택(전체 코인·메이저 4종·주식선물 포함)', `${fresh.buttons}개`);
-  check(/주식선물 제외 모든 비트겟 코인 선물/.test(fresh.hint), '전체 코인 설명 = 주식선물 제외 모든 코인 선물', fresh.hint);
+  check(/주식선물 제외 모든 코인 선물/.test(fresh.hint), '전체 코인 설명 = 주식선물 제외 모든 코인 선물', fresh.hint);
   await page.locator('.auto-options').screenshot({ path: `${OUT}/75-auto-symbol-scope.png` }).catch(() => {});
 
   await page.locator('[data-auto-symbols="majors"]').click();
@@ -1132,7 +1132,7 @@ const readSymbolUi = (page) =>
   await saveGuards(page);
   const all = await readSymbolUi(page);
   check(all.stored === 'all' && all.onAll, '주식선물 포함 선택 → 설정 저장', all.stored);
-  check(/주식선물 포함 모든 비트겟 USDT-M 종목/.test(all.hint), '주식선물 포함 설명', all.hint);
+  check(/주식선물 포함 모든 USDT-M 종목/.test(all.hint), '주식선물 포함 설명', all.hint);
   check(errors.length === 0, '허용 종목 UI 콘솔 에러 0건', errors.slice(0, 2).join(' | '));
   await ctx.close();
 }
@@ -1415,6 +1415,19 @@ const readSymbolUi = (page) =>
     JSON.stringify({ dailyLossPct: lastSync.dailyLossPct, riskPct: lastSync.riskPct }),
   );
   check(!saved.styleCard, '저장 카드 옆에 프리셋 카드가 생기지 않는다');
+
+  /* v1.6.0 — 감시 목록은 승률 우선으로 넘어간다 */
+  const planOrder = await page.evaluate(() => (window.__auto.plans ?? []).map((p) => ({ key: p.key, w: p.winRate, e: p.exp })));
+  check(
+    '감시 목록: 시그널마다 winRate·exp 를 실어 보낸다(네이티브 정렬 근거)',
+    planOrder.length === 0 || planOrder.every((p) => typeof p.w === 'number' && typeof p.e === 'number'),
+    JSON.stringify(planOrder.slice(0, 3)),
+  );
+  check(
+    '감시 목록: 승률 내림차순으로 정렬되어 넘어간다',
+    planOrder.every((p, i) => i === 0 || (planOrder[i - 1].w ?? 0) >= (p.w ?? 0)),
+    planOrder.map((p) => `${p.key}:${p.w}`).join(',') || '감시 0건',
+  );
   await page.locator('[data-auto-config-save]').scrollIntoViewIfNeeded();
   await page.waitForTimeout(250);
   await page.screenshot({ path: `${OUT}/96-auto-guards-saved.png` }).catch(() => {});

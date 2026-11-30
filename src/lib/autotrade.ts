@@ -843,10 +843,45 @@ export interface ArmedPlan {
   /** 이미 호가 배수로 맞춘 TP/SL 문자열 — 네이티브가 손대지 않고 그대로 보낸다 */
   tpStr: string;
   slStr: string;
+  /** 매매기법 승률(%) — 진입 우선순위의 제1 기준(v1.6.0) */
   winRate: number;
+  /** 매매기법 전수 기대값(R) — 승률이 같을 때의 제2 기준 */
+  exp: number;
   rr: number;
   detectedAt: number;
   expiresAt: number;
+}
+
+/**
+ * 🏁 승률 우선 진입 정렬 (v1.6.0)
+ *
+ * 자동매매는 한 틱에 여러 시그널이 진입 구간에 들어올 수 있고, 최대 포지션·잔고 한도 때문에
+ * **먼저 처리된 쪽이 자리를 가져간다.** 그래서 "그 순간 가장 이길 확률이 높은 기법"이 먼저
+ * 들어가야 한다.
+ *
+ *   1순위 매매기법 승률(winRate) 높은 순
+ *   2순위 전수 기대값(exp) 높은 순 — 승률이 같아도 기대값이 큰 쪽
+ *   3순위 손익비(rr) 높은 순
+ *   4순위 먼저 감지된 시그널(detectedAt 오름차순) — 완전 동률이면 오래 기다린 쪽
+ *
+ * 네이티브 `AutoTradeService.sortPlansByWinRate` 와 같은 규칙이다.
+ */
+export function comparePlanPriority(
+  a: Pick<ArmedPlan, 'winRate' | 'exp' | 'rr' | 'detectedAt'>,
+  b: Pick<ArmedPlan, 'winRate' | 'exp' | 'rr' | 'detectedAt'>,
+): number {
+  const win = (Number(b.winRate) || 0) - (Number(a.winRate) || 0);
+  if (Math.abs(win) > 1e-9) return win;
+  const exp = (Number(b.exp) || 0) - (Number(a.exp) || 0);
+  if (Math.abs(exp) > 1e-9) return exp;
+  const rr = (Number(b.rr) || 0) - (Number(a.rr) || 0);
+  if (Math.abs(rr) > 1e-9) return rr;
+  return (Number(a.detectedAt) || 0) - (Number(b.detectedAt) || 0);
+}
+
+/** 감시 목록을 승률 우선으로 정렬한 새 배열(원본은 그대로) */
+export function sortPlansByWinRate<T extends Pick<ArmedPlan, 'winRate' | 'exp' | 'rr' | 'detectedAt'>>(plans: T[]): T[] {
+  return [...plans].sort(comparePlanPriority);
 }
 
 /* ------------------------------------------------------------------ *
@@ -948,6 +983,7 @@ export function toArmedPlan(input: {
     tpStr: orderPriceText(signal.target, pricePlace, priceEndStep),
     slStr: orderPriceText(signal.stop, pricePlace, priceEndStep),
     winRate: signal.winRate,
+    exp: signal.strategyExp,
     rr: signal.rr,
     detectedAt: signal.detectedAt,
     expiresAt,

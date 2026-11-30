@@ -30,8 +30,10 @@ export interface ExchangeMeta {
   marketLine: string;
   /** 급등 탐색기 등에서 쓰는 유니버스 이름 */
   universeLabel: string;
-  /** 이 거래소에서 주문(자동매매·원클릭)이 가능한지 — 바이낸스는 시그널 전용 */
+  /** 이 거래소에서 주문(자동매매·원클릭)이 가능한지 — 비트겟·바이낸스 모두 가능(v1.6.0) */
   tradable: boolean;
+  /** 거래소별 UI 테마 이름 — `document.documentElement[data-exchange]` 값과 같다 */
+  theme: Exchange;
 }
 
 export const EXCHANGES: Record<Exchange, ExchangeMeta> = {
@@ -40,12 +42,13 @@ export const EXCHANGES: Record<Exchange, ExchangeMeta> = {
     name: 'Binance',
     koName: '바이낸스',
     title: 'Binance (바이낸스)',
-    desc: '바이낸스 USDT 마켓 실시간 시그널 · 급등 코인 탐지',
+    desc: '바이낸스 USDT 마켓 시그널 · 24시간 선물 자동매매',
     logo: './exchanges/binance.svg',
-    tint: '#F3BA2F',
+    tint: '#F0B90B',
     marketLine: '바이낸스 USDT 마켓',
     universeLabel: '바이낸스 USDT 마켓',
-    tradable: false,
+    tradable: true,
+    theme: 'binance',
   },
   bitget: {
     key: 'bitget',
@@ -58,6 +61,7 @@ export const EXCHANGES: Record<Exchange, ExchangeMeta> = {
     marketLine: '비트겟 USDT-M 선물',
     universeLabel: '비트겟 코인 선물',
     tradable: true,
+    theme: 'bitget',
   },
 };
 

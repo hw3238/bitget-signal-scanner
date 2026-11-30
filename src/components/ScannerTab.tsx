@@ -403,6 +403,7 @@ export function ScannerTab({
           <SignalCard
             key={favoriteKey(signal)}
             signal={signal}
+            exchange={exchange}
             leverage={settings.leverage}
             leverageMode={settings.leverageMode}
             account={account}

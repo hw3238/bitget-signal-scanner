@@ -19,7 +19,7 @@
 import { useEffect, useRef } from 'react';
 import type { Exchange } from '../lib/exchange';
 import type { AccountAuthApi } from './useAccountAuth';
-import { connectionChanged, connectionPayload, type ConnectionPayload } from '../lib/accountSync';
+import { connectionChanged, connectionPayload, type ConnectionPayload, type PositionSummary } from '../lib/accountSync';
 import { saveConnection } from '../lib/supabaseAuth';
 
 const DEBOUNCE_MS = 1200;
@@ -36,6 +36,10 @@ export interface ConnectionSyncInput {
   autotradeEnabled: boolean;
   /** 계좌 총 자산(USDT) — 모르면 0 */
   equity: number | null;
+  /** 현재 보유 포지션 요약 — 관리자 대시보드 실시간 모니터링(v1.6.0) */
+  positions?: PositionSummary[];
+  /** 전체 미실현 손익 합계(USDT) */
+  unrealizedPnl?: number | null;
 }
 
 export function useConnectionSync({
@@ -45,10 +49,14 @@ export function useConnectionSync({
   apiConnected,
   autotradeEnabled,
   equity,
+  positions,
+  unrealizedPnl,
 }: ConnectionSyncInput): void {
   const last = useRef<ConnectionPayload | null>(null);
   const lastUser = useRef<string | null>(null);
   const session = auth.session;
+  /** 배열은 매 렌더마다 새 참조라 내용 서명으로 의존성을 고정한다 */
+  const positionsSig = JSON.stringify(positions ?? []);
 
   useEffect(() => {
     if (!session || !exchange) return;
@@ -58,7 +66,7 @@ export function useConnectionSync({
     }
     const payload = connectionPayload(
       session.user.id,
-      { exchange, mode, apiConnected, autotradeEnabled, equity },
+      { exchange, mode, apiConnected, autotradeEnabled, equity, positions, unrealizedPnl },
       new Date().toISOString(),
     );
     if (!connectionChanged(last.current, payload)) return;
@@ -86,5 +94,6 @@ export function useConnectionSync({
       cancelled = true;
       if (handle) window.clearTimeout(handle);
     };
-  }, [session, exchange, mode, apiConnected, autotradeEnabled, equity]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, exchange, mode, apiConnected, autotradeEnabled, equity, unrealizedPnl, positionsSig]);
 }

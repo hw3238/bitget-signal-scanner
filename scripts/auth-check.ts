@@ -95,7 +95,43 @@ const payload = connectionPayload(
   nowIso,
 );
 const keys = Object.keys(payload).sort();
-check('payload 키 = 화이트리스트 7개', keys.join(',') === [...CONNECTION_FIELDS].sort().join(','), keys.join(','));
+check('payload 키 = 화이트리스트 9개(v1.6.0 포지션 포함)', keys.join(',') === [...CONNECTION_FIELDS].sort().join(','), keys.join(','));
+check(
+  '화이트리스트에 positions_json · unrealized_pnl 포함',
+  CONNECTION_FIELDS.includes('positions_json') && CONNECTION_FIELDS.includes('unrealized_pnl'),
+);
+const withPos = connectionPayload(
+  'user-1',
+  {
+    exchange: 'binance',
+    mode: 'live',
+    apiConnected: true,
+    autotradeEnabled: true,
+    equity: 800.123,
+    positions: [
+      {
+        symbol: 'btcusdt',
+        side: 'long',
+        leverage: 20,
+        entryPrice: 90000.123456,
+        markPrice: 91000,
+        size: 0.0123,
+        margin: 54.321,
+        unrealizedPnl: 12.345,
+        roePct: 22.7,
+      },
+    ],
+    unrealizedPnl: 12.345,
+    apiKey: 'live-key-value',
+    secret: 'live-secret-value',
+  } as never,
+  nowIso,
+);
+check('payload: 포지션 요약이 9개 필드로 정규화', withPos.positions_json.length === 1 && Object.keys(withPos.positions_json[0]).sort().join(',') === 'entryPrice,leverage,margin,markPrice,roePct,side,size,symbol,unrealizedPnl');
+check('payload: 포지션 심볼 대문자 · 가격 소수 2자리', withPos.positions_json[0].symbol === 'BTCUSDT' && withPos.positions_json[0].entryPrice === 90000.12);
+check('payload: 미실현 손익 합계 전달', withPos.unrealized_pnl === 12.35, String(withPos.unrealized_pnl));
+check('payload: 포지션에도 키 원문이 없다', !/live-key|live-secret/i.test(JSON.stringify(withPos)));
+check('포지션을 닫으면 빈 배열로 즉시 전송', connectionChanged(base, { ...base, positions_json: [{ symbol: 'ETHUSDT', side: 'short', leverage: 5, entryPrice: 1, markPrice: 1, size: 1, margin: 1, unrealizedPnl: 0, roePct: 0 }] }));
 check(
   'payload 에 API Key·Secret·Passphrase 원문이 없다',
   !/secret|passphrase|apiKey|bg_secret/i.test(JSON.stringify(payload)),
@@ -126,19 +162,50 @@ const profiles: Profile[] = [
   { id: 'u3', email: 'new@cota.app', nickname: '', role: 'user', preferredExchange: 'bitget', createdAt: '2026-11-25T01:00:00Z', lastSeenAt: null },
 ];
 const connections: ConnectionRow[] = [
-  { userId: 'u1', exchange: 'bitget', mode: 'live', apiConnected: true, autotradeEnabled: true, accountEquity: 5000, updatedAt: nowIso },
-  { userId: 'u2', exchange: 'binance', mode: 'demo', apiConnected: false, autotradeEnabled: false, accountEquity: null, updatedAt: nowIso },
+  {
+    userId: 'u1',
+    exchange: 'bitget',
+    mode: 'live',
+    apiConnected: true,
+    autotradeEnabled: true,
+    accountEquity: 5000,
+    positionsJson: [
+      { symbol: 'BTCUSDT', side: 'long', leverage: 20, entryPrice: 90000, markPrice: 91000, size: 0.01, margin: 45.5, unrealizedPnl: 10, roePct: 21.98 },
+      { symbol: 'ETHUSDT', side: 'short', leverage: 10, entryPrice: 3000, markPrice: 3050, size: 0.5, margin: 152.5, unrealizedPnl: -25, roePct: -16.39 },
+    ],
+    unrealizedPnl: -15,
+    updatedAt: nowIso,
+  },
+  {
+    userId: 'u2',
+    exchange: 'binance',
+    mode: 'demo',
+    apiConnected: false,
+    autotradeEnabled: false,
+    accountEquity: null,
+    positionsJson: [],
+    unrealizedPnl: null,
+    updatedAt: nowIso,
+  },
 ];
 const rows = buildAdminRows(profiles, connections);
 check('조인: 프로필 3명 모두 한 줄씩', rows.length === 3);
 check('조인: 연결 행이 없어도 프로필은 보인다', rows[2].exchange === null && !rows[2].apiConnected);
 check('조인: 닉네임이 비면 이메일 앞부분', rows[2].nickname === 'new', rows[2].nickname);
 check('조인: 연결 값 매핑', rows[0].apiConnected && rows[0].autotradeEnabled && rows[0].equity === 5000);
+check('조인: 포지션 요약·미실현 손익 매핑', rows[0].positions.length === 2 && rows[0].unrealizedPnl === -15, `${rows[0].positions.length}건 · ${rows[0].unrealizedPnl}`);
+check('조인: 연결 행이 없으면 포지션 빈 배열', rows[2].positions.length === 0 && rows[2].unrealizedPnl === null);
+check('검색: 보유 종목(BTC)으로 유저 찾기', filterAdminRows(rows, 'btc', 'all').map((r) => r.id).join(',') === 'u1');
 const summary = adminSummary(rows);
 check(
   '요약: 총원·관리자·API·자동매매·실거래·거래소 분포(연결 행 기준)',
   summary.total === 3 && summary.admins === 1 && summary.apiConnected === 1 && summary.autotradeOn === 1 && summary.live === 1 && summary.bitget === 1 && summary.binance === 1,
   JSON.stringify(summary),
+);
+check(
+  '요약: 열린 포지션 수·총 미실현 손익',
+  summary.openPositions === 2 && summary.totalUnrealized === -15,
+  `${summary.openPositions}개 · ${summary.totalUnrealized}`,
 );
 check('검색: 닉네임', filterAdminRows(rows, '트레이', 'all').length === 1);
 check('검색: 이메일 대소문자 무시', filterAdminRows(rows, 'BOSS@', 'all').length === 1);
