@@ -42,9 +42,9 @@ type AssetFilter = 'crypto' | 'stock' | 'all';
 
 /** 주력 종목 원클릭 퀵 필터 */
 const QUICK_FILTERS: { key: string; label: string; query: string; asset: AssetFilter; hint: string }[] = [
-  { key: 'btc', label: '₿ 비트', query: 'BTC', asset: 'crypto', hint: 'BTCUSDT · 비트겟' },
-  { key: 'eth', label: 'Ξ 이더', query: 'ETH', asset: 'crypto', hint: 'ETHUSDT · 비트겟' },
-  { key: 'sol', label: '◎ 솔', query: 'SOL', asset: 'crypto', hint: 'SOLUSDT · 비트겟' },
+  { key: 'btc', label: '₿ 비트', query: 'BTC', asset: 'crypto', hint: 'BTCUSDT' },
+  { key: 'eth', label: 'Ξ 이더', query: 'ETH', asset: 'crypto', hint: 'ETHUSDT' },
+  { key: 'sol', label: '◎ 솔', query: 'SOL', asset: 'crypto', hint: 'SOLUSDT' },
 ];
 
 const PAGE_SIZE = 12;

@@ -55,11 +55,11 @@ check(
   EXCHANGES.binance.logo === './exchanges/binance.svg' && EXCHANGES.bitget.logo === './exchanges/bitget.svg',
   `${EXCHANGES.binance.logo} / ${EXCHANGES.bitget.logo}`,
 );
-check('바이낸스도 주문 가능(24시간 자동매매, v1.6.0)', EXCHANGES.binance.tradable === true);
+check('바이낸스는 주문 불가(시그널·탐지 전용)', EXCHANGES.binance.tradable === false);
 check('비트겟은 주문 가능(자동매매)', EXCHANGES.bitget.tradable === true);
 check(
-  '선택 카드 설명 문구 — 두 거래소 모두 24시간 자동매매',
-  EXCHANGES.binance.desc.includes('USDT 마켓') && EXCHANGES.binance.desc.includes('자동매매') && EXCHANGES.bitget.desc.includes('자동매매'),
+  '선택 카드 설명 문구 — 비트겟만 자동매매',
+  EXCHANGES.binance.desc.includes('USDT 마켓') && !EXCHANGES.binance.desc.includes('자동매매') && EXCHANGES.bitget.desc.includes('자동매매'),
   `${EXCHANGES.binance.desc} / ${EXCHANGES.bitget.desc}`,
 );
 check(

@@ -9,17 +9,7 @@
  * 4) 비트겟 계정 모드(v1.5.1): 통합계정(UTA v3) 자동 판별 · 주문·레버리지 페이로드 · 잔고/포지션 파싱 · 클래식 폴백.
  */
 import type { Signal } from '../src/engine/types';
-import {
-  explainBinanceError,
-  formatBinanceErrorKo,
-  isBinanceAuthError,
-  isBinanceInsufficientError,
-  isBinancePriceTickError,
-  isBinanceRetryableError,
-  isBinanceSizeError,
-  isBinanceSymbolError,
-  isBinanceTpSlError,
-} from '../src/lib/binanceErrors';
+
 import { readFileSync } from 'node:fs';
 import {
   DEFAULTS,
@@ -1387,82 +1377,7 @@ check(
 check('게이트: 손익비 1.25R 이 기본 기준(1.2R)을 통과', genie({ config: on, signal: { rr: 1.25 } }).allowed);
 
 /* ------------------------------------------------------------------ *
- * 16) v1.6.0 — 바이낸스 선물 오류 안내 · 네이티브 표와 같은 코드
- * ------------------------------------------------------------------ */
-const BN_CASES: Array<[string, RegExp]> = [
-  ['-2015', /API Key·Secret|선물\(Futures\) 권한/],
-  ['-2019', /증거금이 부족/],
-  ['-1021', /자동 시간|시각/],
-  ['-1111', /정밀도|호가 단위/],
-  ['-4164', /최소 주문 금액/],
-  ['-1013', /수량|필터/],
-  ['-4028', /레버리지/],
-  ['-4046', /증거금 모드/],
-  ['-2021', /목표가\/손절가|즉시 체결/],
-  ['-2022', /축소 전용/],
-  ['-1121', /없는 종목|감시에서 제외/],
-  ['-1003', /요청이 너무 잦/],
-  ['-4131', /목표가\/손절가/],
-  ['-4400', /포지션 방향/],
-];
-const bnMiss = BN_CASES.filter(([code, re]) => !re.test(explainBinanceError(code, '').text));
-check('바이낸스 한글 오류: 주요 코드 14종이 한글 사유로 번역된다', bnMiss.length === 0, bnMiss.map(([c]) => c).join(', ') || '전 코드 번역');
-const bnFormat = formatBinanceErrorKo(-2019, 'Margin is insufficient.');
-check(
-  '바이낸스 한글 오류: 한글이 먼저, 코드·원문은 뒤 괄호',
-  /^가용 USDT 증거금이 부족/.test(bnFormat) && /코드 -2019/.test(bnFormat) && /원문 Margin is insufficient/.test(bnFormat),
-  bnFormat,
-);
-check(
-  '바이낸스 한글 오류: 모르는 코드도 영문 원문을 남긴다',
-  /바이낸스가 주문을 거절했습니다 — Odd thing/.test(formatBinanceErrorKo(-9999, 'Odd thing')),
-);
-check(
-  '바이낸스 한글 오류: 코드 없이 원문 단서로 분류',
-  /증거금이 부족/.test(explainBinanceError('', 'Margin is insufficient.').text) &&
-    explainBinanceError('', 'Timestamp for this request is outside of the recvWindow.').kind === 'clock',
-);
-check('바이낸스 자동 복구 분류: 증거금·수량·호가·TP/SL·종목·재시도·인증', (() => {
-  return (
-    isBinanceInsufficientError('-2019', '') &&
-    isBinanceSizeError('-4164', '') &&
-    isBinancePriceTickError('-1111', '') &&
-    isBinanceTpSlError('-2021', '') &&
-    isBinanceSymbolError('-1121', '') &&
-    isBinanceRetryableError('-1003', '') &&
-    !isBinanceRetryableError('-2015', '') &&
-    isBinanceAuthError('-2015', '')
-  );
-})());
-
-/* 네이티브 표(BinanceErrors.java)와 같은 코드를 갖는지 — 두 구현이 어긋나면 앱에서만 영문이 보인다 */
-const bnJava = readFileSync('android/app/src/main/java/com/hw3238/bitgetscanner/BinanceErrors.java', 'utf8');
-const javaCodes = [...bnJava.matchAll(/put\("(-?\d+)"/g)].map((m) => m[1]);
-const tsCodes = [...readFileSync('src/lib/binanceErrors.ts', 'utf8').matchAll(/'(\-\d+)':/g)].map((m) => m[1]);
-const missingInJava = tsCodes.filter((c) => !javaCodes.includes(c));
-check(
-  '바이낸스 오류 코드: 웹 표 = 네이티브 표',
-  tsCodes.length >= 35 && missingInJava.length === 0,
-  `웹 ${tsCodes.length} · 네이티브 ${javaCodes.length} · 누락 ${missingInJava.join(',') || '없음'}`,
-);
-check(
-  '바이낸스 클라이언트: 테스트넷/실계좌 주소 · recvWindow · 서명 규격',
-  (() => {
-    const java = readFileSync('android/app/src/main/java/com/hw3238/bitgetscanner/BinanceApi.java', 'utf8');
-    return (
-      java.includes('https://fapi.binance.com') &&
-      java.includes('https://testnet.binancefuture.com') &&
-      java.includes('recvWindow=10000') &&
-      java.includes('X-MBX-APIKEY') &&
-      java.includes('HmacSHA256') &&
-      java.includes('positionSide/dual') &&
-      java.includes('-4046')
-    );
-  })(),
-);
-
-/* ------------------------------------------------------------------ *
- * 17) v1.6.0 — 승률 우선 진입 정렬 (웹 · 네이티브 같은 규칙)
+ * 16) v1.6.0 — 승률 우선 진입 정렬 (웹 · 네이티브 같은 규칙)
  * ------------------------------------------------------------------ */
 
 const mkPlan = (over: Partial<{ winRate: number; exp: number; rr: number; detectedAt: number; key: string }>) => ({

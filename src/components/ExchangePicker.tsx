@@ -29,10 +29,11 @@ function ExchangeOption({ exchange, current, onPick, markCurrent }: OptionProps)
           {meta.name} <em>({meta.koName})</em>
         </b>
         <span>{meta.desc}</span>
-        {/* 두 거래소 모두 24시간 자동매매 + 실시간 시그널(v1.6.0) */}
+        {/* 지원 범위 배지 — 비트겟만 자동매매(v1.6.0) */}
         <span className="exchange-option-badges" data-exchange-badges={exchange}>
-          <i className="auto">'⚡ 24시간 자동매매'</i>
+          {meta.tradable && <i className="auto">⚡ 24시간 자동매매</i>}
           <i>실시간 시그널</i>
+          {!meta.tradable && <i>급등 탐지</i>}
         </span>
       </span>
       {markCurrent && active ? (
@@ -66,7 +67,7 @@ export function ExchangeGate({ onPick }: { onPick: (exchange: Exchange) => void 
           ))}
         </div>
         <div className="exchange-gate-foot">
-          두 거래소 모두 <b>실시간 시그널 · 24시간 자동매매</b>를 지원해요. 고른 거래소의 마켓만 따로 스캔합니다.
+          두 거래소 모두 <b>실시간 시그널</b>을 제공하고, <b>24시간 자동매매</b>는 비트겟 계좌에서 동작해요.
         </div>
       </div>
     </div>

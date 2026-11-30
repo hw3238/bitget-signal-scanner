@@ -121,7 +121,7 @@ export function PositionSurvival({ state, account }: { state: ScanState; account
       <section className="panel">
         <header className="panel-head">
           <h3>내 포지션</h3>
-          <span className="panel-note">비트겟 현재가 자동 반영</span>
+          <span className="panel-note">현재가 자동 반영</span>
         </header>
         <div className="form-grid">
           <CoinSelect value={symbol} onChange={pickSymbol} coins={coins} />

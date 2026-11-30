@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { Signal } from '../engine/types';
 import { drawShareCard } from './shareCard';
 import { ArrowUpRightIcon, CloseIcon, DownloadIcon, ShareIcon, StarIcon } from './Icons';
-import { isNativeApp, openBitgetFutures, saveImageToDevice, shareImageFromDevice } from '../lib/native';
-import { bitgetFuturesUrl } from '../lib/coinLogo';
+import { isNativeApp, openBitgetFutures, openExternalUrl, saveImageToDevice, shareImageFromDevice } from '../lib/native';
+import { EXCHANGES, type Exchange } from '../lib/exchange';
+import { binanceTradeUrl, bitgetFuturesUrl } from '../lib/coinLogo';
 
 interface Props {
   signal: Signal;
+  /** 지금 선택된 거래소 — 공유 카드의 바로가기 문구·링크가 거래소를 따른다(v1.6.0) */
+  exchange?: Exchange;
   leverage: number;
   /** 연결된 계좌 잔고 — 손익 표기 기준(v1.5.5) */
   seed?: number;
@@ -18,6 +21,7 @@ interface Props {
 
 export function ShareModal({
   signal,
+  exchange = 'bitget',
   leverage,
   seed = 0,
   auto = false,
@@ -128,9 +132,11 @@ export function ShareModal({
     }
   };
 
-  /** 비트겟 선물 화면 — 모달은 그대로 두고 비트겟 앱(웹에서는 새 탭)으로 연다. */
+  const meta = EXCHANGES[exchange];
+  /** 거래소 선물 화면 — 모달은 그대로 두고 비트겟은 앱으로, 바이낸스는 공식 웹으로 연다. */
   const openBitget = () => {
-    void openBitgetFutures(signal.symbol, bitgetFuturesUrl(signal.symbol));
+    if (exchange === 'bitget') void openBitgetFutures(signal.symbol, bitgetFuturesUrl(signal.symbol));
+    else void openExternalUrl(binanceTradeUrl(signal.symbol));
   };
 
   return (
@@ -165,9 +171,9 @@ export function ShareModal({
           type="button"
           className="share-bitget"
           onClick={openBitget}
-          aria-label={`${signal.base} 비트겟 선물 거래 열기`}
+          aria-label={`${signal.base} ${meta.koName} 선물 거래 열기`}
         >
-          비트겟 거래
+          {meta.koName} 거래
           <ArrowUpRightIcon size={14} />
           <span className="share-bitget-sym">{signal.symbol}</span>
         </button>

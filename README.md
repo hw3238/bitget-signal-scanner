@@ -2,32 +2,28 @@
 
 비트겟 USDT-M **코인 선물**과 바이낸스 **USDT 마켓**을 거래소별로 따로 스캔해 고승률 셋업만 골라 주는 모바일 우선 스캐너입니다.
 거래소별 **딥 다크 프로 트레이딩 UI**(바이낸스 골드&차콜 · 비트겟 시안&옵시디언), 전면 한글 라벨, 종목별 가격 가독성,
-**연결된 실계좌 잔고 기준** COTA 추천 레버리지, **비트겟·바이낸스 24시간 자동매매**(승률 우선 진입)를 제공합니다.
+**연결된 비트겟 실계좌 잔고 기준** COTA 추천 레버리지, **비트겟 24시간 자동매매**(승률 우선 진입)를 제공합니다.
 
 | 구분 | 링크 |
 | --- | --- |
 | 웹 (GitHub Pages) | <https://hw3238.github.io/bitget-signal-scanner/> |
 | APK 다운로드 | <https://github.com/hw3238/bitget-signal-scanner/releases/latest/download/bitget-crt-scanner.apk> |
-| 현재 버전 | **v1.6.0** (versionCode 15 · 바이낸스 선물 자동매매 + 거래소별 테마) |
+| 현재 버전 | **v1.6.0** (versionCode 15 · 거래소별 테마 + 관리자 실시간 포지션 + 승률 우선 진입) |
 
-## 🆕 v1.6.0 — 바이낸스 선물 자동매매 · 거래소별 테마 · 실시간 포지션 모니터링
+## 🆕 v1.6.0 — 거래소별 고퀄리티 테마 · 관리자 실시간 포지션 · 승률 우선 진입
 
-- **🟡 바이낸스 USDT-M 선물 자동매매** (`android/.../BinanceApi.java` 신규)
-  - 실계좌 `fapi.binance.com` · 테스트넷 `testnet.binancefuture.com`, `HMAC-SHA256(queryString)` hex 소문자 + `X-MBX-APIKEY` + `timestamp`/`recvWindow=10000`.
-  - 계좌(`/fapi/v2/account`) · 포지션(`/fapi/v2/positionRisk`, `positionAmt≠0`) · `exchangeInfo` 캐시(stepSize·tickSize·minQty·minNotional) ·
-    레버리지(`/fapi/v1/leverage`) · 격리 증거금(`/fapi/v1/marginType`, `-4046` 정상 무시) · MARKET/LIMIT 주문 ·
-    **TP/SL 은 진입 후 `TAKE_PROFIT_MARKET`/`STOP_MARKET`(closePosition)** · `reduceOnly` 청산 · 단방향(BOTH)/헤지(LONG·SHORT) 자동 판별.
-  - 바이낸스는 **Passphrase 가 없습니다** — 화면도 Key·Secret 두 칸만 받습니다. 오류는 `BinanceErrors`/`binanceErrors.ts` 가 음수 코드를 한글 사유로 바꿉니다.
-  - 거래소별 저장소 분리(`binance_*` 접두어 · `active_exchange`) — 비트겟 키·설정·기록과 서로 덮어쓰지 않고, 기존 비트겟 설정은 그대로 승계됩니다.
-- **🏁 승률 우선 진입** — 한 틱에 여러 시그널이 진입 구간에 들어오면 **매매기법 승률(winRate) 내림차순**으로 정렬해
-  가장 확률 높은 시그널이 먼저 주문합니다(동률 → 기대값 `exp` → 손익비 `rr` → 먼저 감지). 웹 `sortPlansByWinRate` 와 네이티브 `AutoTradeService.sortPlansByWinRate` 가 같은 규칙입니다.
 - **🎨 거래소별 고퀄리티 테마** — `html[data-exchange]` 하나로 전체 색이 바뀝니다.
   바이낸스: `#0b0e11`·`#181a20` + 골드 `#f0b90b`/`#fcd535`, 상승 `#0ecb81`·하락 `#f6465d`.
   비트겟: `#090c12`·`#121824` + 시안 `#00f0ff`/`#00d2d3`, 상승 `#00c087`·하락 `#ff4d6a`.
-  히어로 카드·배지·탭·CTA·차트까지 같은 변수를 쓰고, 하드코딩된 라이트 배경/흰 글자는 제거했습니다.
+  히어로 카드·거래소 배지·활성 탭·CTA·시그널 카드·미니 차트까지 같은 변수를 쓰고,
+  하드코딩된 라이트 배경/흰 글자를 전부 제거해 흰 박스·저대비가 없습니다.
 - **🛡️ 관리자 실시간 포지션 모니터링** — `cota_connections` 에 `positions_json`(종목·롱숏·레버리지·진입/현재가·수량·증거금·미실현손익·ROE%)과
-  `unrealized_pnl` 을 동기화하고, 대시보드가 유저별 카드에 포지션·총 미실현 손익을 보여 줍니다.
-  **10초 자동 새로고침 ON/OFF + 수동 새로고침**, 종목 검색 지원. API 키 원문은 여전히 저장·전송하지 않습니다.
+  `unrealized_pnl` 을 화이트리스트로 동기화하고, 대시보드가 유저별 카드에 포지션·총 미실현 손익을 보여 줍니다.
+  **10초 자동 새로고침 ON/OFF + 수동 새로고침**, 종목 검색 지원. API Key/Secret 원문은 여전히 저장·전송하지 않습니다.
+- **🏁 승률 우선 진입** — 비트겟 자동매매가 한 틱에 여러 시그널을 만나면 **매매기법 승률(winRate) 내림차순**으로
+  정렬해 가장 확률 높은 시그널부터 주문합니다(동률 → 기대값 `exp` → 손익비 `rr` → 먼저 감지).
+  웹 `sortPlansByWinRate` 와 네이티브 `AutoTradeService.sortPlansByWinRate` 가 같은 규칙입니다.
+- **바이낸스는 여전히 시그널·탐지 전용** — 자동매매·원클릭 주문은 비트겟 계좌에서만 동작합니다.
 
 ## 주요 기능
 

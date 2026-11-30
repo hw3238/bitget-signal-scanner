@@ -271,7 +271,7 @@ export function HistoryTab({
               ? `계좌 ${fmtUsdtBalance(seed)} · 1회 리스크 ${basis.riskPct}% 기준 누적 손익 ${fmtUsdAmount(
                   stats.pnlUsd,
                 )}`
-              : '비트겟 실계좌를 연결하면 계좌 잔고 기준 누적 손익($)을 함께 보여줍니다.'}
+              : '자동매매에서 실계좌를 연결하면 계좌 잔고 기준 누적 손익($)을 함께 보여줍니다.'}
           </div>
         )}
       </section>

@@ -10,7 +10,6 @@ import type { Contract, Signal } from '../engine/types';
 import { lossStreakCooldown, type DnaTrade } from '../engine/tradeDna';
 import { accountBaseOf } from '../lib/account';
 import { formatBitgetErrorKo } from '../lib/bitgetErrors';
-import { formatBinanceErrorKo } from '../lib/binanceErrors';
 import {
   DEFAULTS,
   IDLE_REFRESH_MS,
@@ -54,7 +53,6 @@ import {
   type PlaceOrderParams,
 } from '../lib/autotrade';
 import { accountKindLabel } from '../lib/bitgetUta';
-import { EXCHANGES, type Exchange } from '../lib/exchange';
 import {
   autoTradeResetDailyLimit,
   autoTradeStart,
@@ -62,31 +60,23 @@ import {
   autoTradeStop,
   autoTradeSupported,
   autoTradeSync,
-  clearExchangeKeys,
-  closeExchangePosition,
-  exchangeBridgeAvailable,
-  exchangeKeyState,
-  exchangePositions,
+  bitgetClearKeys,
+  bitgetBridgeAvailable,
+  bitgetClosePosition,
+  bitgetKeyState,
+  bitgetPlaceOrder,
+  bitgetPositions,
+  bitgetSaveKeys,
+  bitgetTestConnection,
   onAutoTradeEvent,
-  placeExchangeOrder,
-  saveExchangeKeys,
-  testExchangeConnection,
   type AutoTradeNativeStatus,
   type BitgetAccount,
   type BitgetKeyState,
   type BitgetPosition,
 } from '../lib/native';
 
-/** 거래소별 저장 키 — 비트겟은 기존 키를 그대로 쓴다(설정·기록 승계). */
-function storeKeys(exchange: Exchange): { config: string; runtime: string } {
-  const suffix = exchange === 'bitget' ? '' : `.${exchange}`;
-  return { config: `cota.autotrade.config.v1${suffix}`, runtime: `cota.autotrade.runtime.v1${suffix}` };
-}
-
-/** 거래소별 주문 오류 → 한글 한 줄 (바이낸스는 음수 코드 체계) */
-function formatOrderError(exchange: Exchange, code?: string | null, raw?: string | null): string {
-  return exchange === 'binance' ? formatBinanceErrorKo(code, raw) : formatBitgetErrorKo(code, raw);
-}
+const CONFIG_KEY = 'cota.autotrade.config.v1';
+const RUNTIME_KEY = 'cota.autotrade.runtime.v1';
 
 /** 네이티브가 남긴 자동 보정 기록 → ` (자동 보정: 호가 단위 보정 · …)` */
 function recoveryText(recovery?: string[] | null): string {
@@ -94,8 +84,7 @@ function recoveryText(recovery?: string[] | null): string {
   return ` (자동 보정: ${recovery.join(' · ')})`;
 }
 
-function readConfig(exchange: Exchange): AutoTradeConfig {
-  const CONFIG_KEY = storeKeys(exchange).config;
+function readConfig(): AutoTradeConfig {
   try {
     const raw = localStorage.getItem(CONFIG_KEY);
     let stored = raw ? (JSON.parse(raw) as Partial<AutoTradeConfig>) : null;
@@ -118,8 +107,7 @@ function readConfig(exchange: Exchange): AutoTradeConfig {
   }
 }
 
-function readRuntime(exchange: Exchange): AutoRuntime {
-  const RUNTIME_KEY = storeKeys(exchange).runtime;
+function readRuntime(): AutoRuntime {
   try {
     const raw = localStorage.getItem(RUNTIME_KEY);
     if (!raw) return emptyRuntime(Date.now());
@@ -137,8 +125,6 @@ function readRuntime(exchange: Exchange): AutoRuntime {
 }
 
 interface UseAutoTradeInput {
-  /** 지금 선택된 거래소 — 키·잔고·포지션·감시 서비스가 이 거래소 계좌로만 움직인다(v1.6.0) */
-  exchange: Exchange;
   signals: Signal[];
   contracts: Contract[];
   /**
@@ -147,8 +133,9 @@ interface UseAutoTradeInput {
    */
   leverageFor: (signal: Signal, equity: number | null) => number;
   /**
-   * 주문 정지 — 화면에 남아 있던 감시 목록까지 네이티브에서 비워 주문을 멈춘다.
-   * (거래소 전환 중 잠깐 동안 다른 거래소 시그널로 주문이 나가는 일을 막는다)
+   * 주문 정지 — 거래소가 비트겟이 아닐 때(바이낸스 모드) true.
+   * 화면에 남아 있던 이전 감시 목록까지 네이티브에서 비워, 다른 거래소 시그널로
+   * 비트겟 계좌 주문이 나가는 일을 원천 차단한다.
    */
   paused?: boolean;
   /**
@@ -164,9 +151,9 @@ export interface QuickOrderResult {
   simulated: boolean;
 }
 
-export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused = false, cooldownTrades = [] }: UseAutoTradeInput) {
-  const [config, setConfig] = useState<AutoTradeConfig>(() => readConfig(exchange));
-  const [runtime, setRuntime] = useState<AutoRuntime>(() => readRuntime(exchange));
+export function useAutoTrade({ signals, contracts, leverageFor, paused = false, cooldownTrades = [] }: UseAutoTradeInput) {
+  const [config, setConfig] = useState<AutoTradeConfig>(readConfig);
+  const [runtime, setRuntime] = useState<AutoRuntime>(readRuntime);
   const [keys, setKeysState] = useState<BitgetKeyState & { supported: boolean }>({
     supported: autoTradeSupported(),
     hasKeys: false,
@@ -264,33 +251,12 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(storeKeys(exchange).config, JSON.stringify(config));
-  }, [config, exchange]);
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+  }, [config]);
 
   useEffect(() => {
-    localStorage.setItem(storeKeys(exchange).runtime, JSON.stringify(runtime));
-  }, [runtime, exchange]);
-
-  /**
-   * 🔁 거래소 전환 — 이전 거래소의 감시 서비스를 먼저 멈추고, 새 거래소의 설정·기록을 읽는다.
-   *  · 서비스는 한 번에 한 거래소 계좌만 본다. 켜 둔 채로 거래소를 바꾸면 이전 계좌로 주문이
-   *    계속 나갈 수 있으므로 전환 즉시 멈추고, 새 거래소는 필요하면 다시 켜게 한다.
-   */
-  const exchangeRef = useRef(exchange);
-  useEffect(() => {
-    const prev = exchangeRef.current;
-    if (prev === exchange) return;
-    exchangeRef.current = exchange;
-    if (autoTradeSupported()) void autoTradeStop(prev);
-    setConfig(readConfig(exchange));
-    setRuntime(readRuntime(exchange));
-    setKeysState({ supported: autoTradeSupported(), hasKeys: false, demo: true });
-    setAccount(null);
-    setPositions([]);
-    setNative(null);
-    setError(null);
-    setLastRefreshAt(0);
-  }, [exchange]);
+    localStorage.setItem(RUNTIME_KEY, JSON.stringify(runtime));
+  }, [runtime]);
 
   /** 감시 주기마다 화면의 '마지막 확인' 시간을 갱신 */
   useEffect(() => {
@@ -301,23 +267,21 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
   /* ---------------- 키 · 계좌 ---------------- */
 
   const refreshKeys = useCallback(async () => {
-    const available = await exchangeBridgeAvailable(exchange);
+    const available = await bitgetBridgeAvailable();
     setBridgeMissing(!available);
-    const state = await exchangeKeyState(exchange);
+    const state = await bitgetKeyState();
     setKeysState(state);
     return state;
-  }, [exchange]);
+  }, []);
 
   const testConnection = useCallback(async () => {
     if (!supported) {
-      setError(
-        `브라우저에서는 실제 계좌 연결을 시험할 수 없습니다. COTA 안드로이드 앱(v1.6.0+)에서 ${EXCHANGES[exchange].koName} API 키를 연결하세요.`,
-      );
+      setError('브라우저에서는 실제 계좌 연결을 시험할 수 없습니다. COTA 안드로이드 앱(v1.5.0+)에서 사용하세요.');
       return null;
     }
     setBusy('test');
     setError(null);
-    const res = await testExchangeConnection(exchange);
+    const res = await bitgetTestConnection();
     setBusy(null);
     if (!res) {
       setError('네이티브 연결에 실패했습니다.');
@@ -335,34 +299,29 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
       log({
         at: Date.now(),
         level: 'info',
-        text: `계좌 연결 확인 — ${EXCHANGES[exchange].koName} · ${res.demo ? '모의투자' : '실거래'}${
-          exchange === 'bitget' ? ` · ${accountKindLabel(res.accountMode)}` : ''
-        } · USDT ${fmtUsdt(equity)} · 포지션 모드 ${
-          normalizePosMode(res.posMode) === 'hedge_mode' ? '헤지' : '단방향'
-        }`,
+        text: `계좌 연결 확인 — ${res.demo ? '모의투자' : '실거래'} · ${accountKindLabel(res.accountMode)} · USDT ${fmtUsdt(
+          equity,
+        )} · 포지션 모드 ${normalizePosMode(res.posMode) === 'hedge_mode' ? '헤지' : '단방향'}`,
       });
     } else {
       setError(res.error ?? '키를 확인해 주세요.');
     }
     return res;
-  }, [exchange, log, supported]);
+  }, [log, supported]);
 
   const saveKeys = useCallback(
     async (input: { apiKey: string; secret: string; passphrase: string; demo: boolean }) => {
       if (!supported) {
-        setError(
-          `브라우저에서는 키를 저장할 수 없습니다. COTA 안드로이드 앱(v1.6.0+)에서 ${EXCHANGES[exchange].koName} 키를 연결하세요.`,
-        );
+        setError('브라우저에서는 키를 저장할 수 없습니다. COTA 안드로이드 앱(v1.5.0+)에서 연결하세요.');
         return false;
       }
-      // 바이낸스는 Passphrase 가 없다 — Key·Secret만 본다.
-      if (!input.apiKey.trim() || !input.secret.trim() || (exchange === 'bitget' && !input.passphrase.trim())) {
-        setError(exchange === 'bitget' ? 'API Key · Secret · Passphrase를 모두 입력해 주세요.' : 'API Key · Secret Key를 모두 입력해 주세요.');
+      if (!input.apiKey.trim() || !input.secret.trim() || !input.passphrase.trim()) {
+        setError('API Key · Secret · Passphrase를 모두 입력해 주세요.');
         return false;
       }
       setBusy('save');
       setError(null);
-      const res = await saveExchangeKeys(exchange, input);
+      const res = await bitgetSaveKeys(input);
       setBusy(null);
       if (res.error) {
         setError(res.error);
@@ -374,39 +333,39 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
       log({
         at: Date.now(),
         level: 'info',
-        text: `${EXCHANGES[exchange].koName} API 키 저장 완료 (${input.demo ? '모의투자' : '실거래'}) — 키는 기기 안에만 저장됩니다.`,
+        text: `API 키 저장 완료 (${input.demo ? '모의투자' : '실거래'}) — 키는 기기 안에만 저장됩니다.`,
       });
       // 새 키 = 새 계좌 → 옛 계좌의 기준선은 버리고, 연결 확인에서 새 잔고로 다시 잡는다.
       setRuntime((prev) => ({ ...prev, dayStartEquity: null }));
       await testConnection();
       return true;
     },
-    [exchange, log, supported, testConnection],
+    [log, supported, testConnection],
   );
 
   const forgetKeys = useCallback(async () => {
     setBusy('clear');
-    const res = await clearExchangeKeys(exchange);
+    const res = await bitgetClearKeys();
     setBusy(null);
     setKeysState(res);
     setAccount(null);
     setPositions([]);
-    if (config.enabled) await autoTradeStop(exchange);
+    if (config.enabled) await autoTradeStop();
     setConfig((prev) => ({ ...prev, enabled: false }));
     setNative(null);
     setRuntime((prev) => ({ ...prev, dayStartEquity: null }));
-    log({ at: Date.now(), level: 'info', text: `API 키를 삭제하고 자동매매를 껐습니다. (${EXCHANGES[exchange].koName})` });
-  }, [config.enabled, exchange, log]);
+    log({ at: Date.now(), level: 'info', text: 'API 키를 삭제하고 자동매매를 껐습니다.' });
+  }, [config.enabled, log]);
 
   const refreshPositions = useCallback(async () => {
     if (!supported || !keys.hasKeys) return [];
-    const res = await exchangePositions(exchange);
+    const res = await bitgetPositions();
     if (res.ok) {
       setPositions(res.positions);
       setRuntime((prev) => ({ ...prev, openPositions: res.positions.length }));
     }
     return res.positions;
-  }, [exchange, keys.hasKeys, supported]);
+  }, [keys.hasKeys, supported]);
 
   /* ---------------- 안전장치 상태 ---------------- */
 
@@ -464,7 +423,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
       /**
        * 🏁 승률 우선(v1.6.0) — 한 틱에 여러 시그널이 진입 구간에 들어오면 **매매기법 승률이 가장 높은
        * 시그널이 먼저** 감시 목록·주문 대기열에 들어간다. 최대 포지션·잔고 한도에 걸리면 그 시그널이
-       * 자리를 가져가고, 나머지는 다음 틱으로 밀린다. (동률은 기대값 → 손익비 → 먼저 감지된 순)
+       * 자리를 가져가고 나머지는 다음 틱으로 밀린다. (동률은 기대값 → 손익비 → 먼저 감지된 순)
        */
       const ordered = [...list].sort(
         (a, b) =>
@@ -626,14 +585,14 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
    */
   const refreshAccount = useCallback(async (): Promise<BitgetAccount | null> => {
     if (!supported || !keys.hasKeys) return null;
-    const status = await autoTradeStatus(exchange);
+    const status = await autoTradeStatus();
     const snapshotFresh =
       status?.running === true &&
       typeof status.lastTickAt === 'number' &&
       Date.now() - status.lastTickAt < SNAPSHOT_FRESH_MS &&
       Number(status.equity ?? 0) > 0;
     if (status) applyNative(status);
-    const res = await testExchangeConnection(exchange);
+    const res = await bitgetTestConnection();
     if (!res) {
       setError('네이티브 연결에 실패했습니다.');
       return null;
@@ -646,7 +605,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
       setError(res.error ?? '잔고를 불러오지 못했습니다.');
     }
     return res;
-  }, [applyNative, exchange, keys.hasKeys, supported]);
+  }, [applyNative, keys.hasKeys, supported]);
 
   /**
    * 1일 손실 한도 초기화 — 지금 계좌 잔고를 오늘의 기준선으로 다시 잡고 잠금을 푼다.
@@ -658,7 +617,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
     setError(null);
     try {
       if (supported && keys.hasKeys) {
-        const res = await autoTradeResetDailyLimit(exchange);
+        const res = await autoTradeResetDailyLimit();
         if (res?.ok) {
           const equity = Number(res.dayStartEquity ?? res.equity ?? 0);
           setRuntime((prev) => applyDailyReset(prev, now, equity, 'native'));
@@ -706,11 +665,11 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
     } finally {
       setBusy(null);
     }
-  }, [account?.equity, applyNative, exchange, keys.hasKeys, supported]);
+  }, [account?.equity, applyNative, keys.hasKeys, supported]);
 
   const start = useCallback(async () => {
     if (!keys.hasKeys && supported) {
-      setError(`먼저 ${EXCHANGES[exchange].koName} API 키를 연결해 주세요.`);
+      setError('먼저 비트겟 API 키를 연결해 주세요.');
       return false;
     }
     // 실제 주문이 나가는 모드는 **키**가 정한다 — 실거래 키를 모의투자로 착각한 채 켜지지 않게 한다.
@@ -728,7 +687,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
     setRuntime((prev) => rollDay({ ...prev, dayStartEquity: prev.dayStartEquity ?? equity }, Date.now(), equity));
     if (supported) {
       const { plans } = buildPlans(signals, Date.now(), next);
-      const status = await autoTradeStart(next, plans, exitSignals, exchange);
+      const status = await autoTradeStart(next, plans, exitSignals);
       applyNative(status);
       if (!status || status.error) {
         setError(status?.error ?? '감시 서비스를 시작하지 못했습니다.');
@@ -748,20 +707,20 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
       simulate(next);
     }
     return true;
-  }, [account?.equity, applyNative, buildPlans, config, exchange, exitSignals, keys.hasKeys, log, signals, simulate, supported, tradeMode]);
+  }, [account?.equity, applyNative, buildPlans, config, exitSignals, keys.hasKeys, log, signals, simulate, supported, tradeMode]);
 
   const stop = useCallback(
     async (reason = '사용자가 자동매매를 껐습니다.') => {
       const next = { ...config, enabled: false };
       setConfig(next);
       if (supported) {
-        const status = await autoTradeStop(exchange);
+        const status = await autoTradeStop();
         applyNative(status ?? { running: false });
       }
       setNative((prev) => (supported ? { ...(prev ?? {}), running: false } : null));
       log({ at: Date.now(), level: 'info', text: reason });
     },
-    [applyNative, config, exchange, log, supported],
+    [applyNative, config, log, supported],
   );
 
   /* ---------------- 원클릭 주문 ---------------- */
@@ -773,7 +732,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
         return {
           ok: false,
           simulated: false,
-          message: `연결된 ${EXCHANGES[exchange].koName} 계좌 잔고가 없습니다. 메뉴 → ${EXCHANGES[exchange].koName} 자동매매에서 API 키를 연결하면 실시간 잔고 기준으로 주문합니다.`,
+          message: '연결된 비트겟 계좌 잔고가 없습니다. 메뉴 → 비트겟 자동매매에서 API 키를 연결하면 실시간 잔고 기준으로 주문합니다.',
         };
       }
       const plan = planAutoOrder({
@@ -825,13 +784,13 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
         sizeMultiplier: contractBySymbol.get(signal.symbol)?.sizeMultiplier ?? 0,
       });
       setBusy(`order:${signal.symbol}`);
-      const res = await placeExchangeOrder(exchange, { ...params, leverage: plan.leverage, holdMode: account?.posMode });
+      const res = await bitgetPlaceOrder({ ...params, leverage: plan.leverage, holdMode: account?.posMode });
       setBusy(null);
       if (!res.ok) {
         log({
           at: Date.now(),
           level: 'error',
-          text: `${signal.base} 주문 실패 — ${formatOrderError(exchange, res.code, res.raw ?? res.error)}${recoveryText(res.recovery)}`,
+          text: `${signal.base} 주문 실패 — ${formatBitgetErrorKo(res.code, res.raw ?? res.error)}${recoveryText(res.recovery)}`,
           symbol: signal.symbol,
           side: signal.side,
         });
@@ -839,7 +798,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
         return {
           ok: false,
           simulated: false,
-          message: formatOrderError(exchange, res.code, res.raw ?? res.error) + recoveryText(res.recovery),
+          message: formatBitgetErrorKo(res.code, res.raw ?? res.error) + recoveryText(res.recovery),
         };
       }
       log({
@@ -853,7 +812,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
       void refreshPositions();
       return { ok: true, simulated: false, message: `${tradeMode.mode === 'live' ? '실거래' : '모의투자'} 주문을 넣었습니다.` };
     },
-    [account?.posMode, accountBase.available, accountBase.seed, config, contractBySymbol, daily.locked, exchange, keys.hasKeys, leverageFor, log, openPositions, openSymbols, refreshPositions, runtime.tradedKeys, specFor, supported, tradeMode.mode],
+    [account?.posMode, accountBase.available, accountBase.seed, config, contractBySymbol, daily.locked, keys.hasKeys, leverageFor, log, openPositions, openSymbols, refreshPositions, runtime.tradedKeys, specFor, supported, tradeMode.mode],
   );
 
   /** 보유 포지션 청산 — 방향·축소 규칙은 네이티브가 계좌 모드(헤지/단방향)에 맞춰 만든다. */
@@ -866,7 +825,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
       const size = priceText(pos.total, place ?? 8);
       if (!size || Number(size) <= 0) return { ok: false, simulated: false, message: '청산 수량을 계산하지 못했습니다.' };
       setBusy(`close:${pos.symbol}`);
-      const res = await closeExchangePosition(exchange, {
+      const res = await bitgetClosePosition({
         symbol: pos.symbol,
         holdSide: String(pos.holdSide ?? 'long'),
         size,
@@ -879,7 +838,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
         log({
           at: Date.now(),
           level: 'error',
-          text: `${pos.symbol.replace('USDT', '')} 청산 실패 — ${formatOrderError(exchange, res.code, res.raw ?? res.error)}${recoveryText(res.recovery)}`,
+          text: `${pos.symbol.replace('USDT', '')} 청산 실패 — ${formatBitgetErrorKo(res.code, res.raw ?? res.error)}${recoveryText(res.recovery)}`,
           symbol: pos.symbol,
           side: pos.holdSide === 'long' ? 'long' : 'short',
         });
@@ -895,7 +854,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
       void refreshPositions();
       return { ok: true, simulated: false, message: '청산 주문을 넣었습니다.' };
     },
-    [account?.posMode, contractBySymbol, exchange, keys.hasKeys, log, refreshPositions, supported, tradeMode.mode],
+    [account?.posMode, contractBySymbol, keys.hasKeys, log, refreshPositions, supported, tradeMode.mode],
   );
 
   /* ---------------- 부팅 · 주기 동기화 ---------------- */
@@ -915,7 +874,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
       if (alive) handle = h;
       else void h?.remove();
     });
-    void autoTradeStatus(exchange).then((s) => {
+    void autoTradeStatus().then((s) => {
       if (alive) applyNative(s);
     });
     return () => {
@@ -924,14 +883,14 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
     };
     // applyNative 는 useCallback([]) 으로 고정되어 있고, supported 는 앱/웹 여부 상수다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [applyNative, exchange, supported]);
+  }, [applyNative, supported]);
 
   // 서비스 상태·포지션 주기 확인 — 화면이 열려 있을 때 20초마다.
   useEffect(() => {
     if (!supported) return;
     let alive = true;
     const id = window.setInterval(() => {
-      void autoTradeStatus(exchange).then((s) => {
+      void autoTradeStatus().then((s) => {
         if (alive && s) applyNative(s);
       });
       void refreshPositions();
@@ -940,7 +899,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
       alive = false;
       window.clearInterval(id);
     };
-  }, [applyNative, exchange, refreshPositions, supported]);
+  }, [applyNative, refreshPositions, supported]);
 
   /**
    * 🔗 실시간 잔고 자동 갱신(v1.5.5) — **앱이 열려 있는 동안 항상**.
@@ -1040,7 +999,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
     if (paused) {
       // 바이낸스 모드 — 비트겟 계좌 주문이 나가지 않도록 감시 목록을 비워 네이티브에 넘긴다.
       armedRef.current = [];
-      void autoTradeSync({ ...config, mode: tradeMode.mode }, [], exitSignals, exchange).then(applyNative);
+      void autoTradeSync({ ...config, mode: tradeMode.mode }, [], exitSignals).then(applyNative);
       return;
     }
     const now = Date.now();
@@ -1081,9 +1040,9 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
     // 설정(허용 종목·유효시간)이 바뀌면 이미 감시 중인 목록에서도 빠져야 한다 — 만료·제외 종목은 버린다.
     const alive = armedRef.current.filter((p) => p.expiresAt > now && symbolAllowed(config, p.symbol));
     armedRef.current = sortPlansByWinRate(mergeArmedPlans(alive, plans));
-    void autoTradeSync({ ...config, mode: tradeMode.mode }, armedRef.current, exitSignals, exchange).then(applyNative);
+    void autoTradeSync({ ...config, mode: tradeMode.mode }, armedRef.current, exitSignals).then(applyNative);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signals, config, config.enabled, config.autoEntry, supported, paused, exchange]);
+  }, [signals, config, config.enabled, config.autoEntry, supported, paused]);
 
   /** 하루 손실 한도에 닿으면 자동으로 잠근다. */
   useEffect(() => {
@@ -1094,7 +1053,7 @@ export function useAutoTrade({ exchange, signals, contracts, leverageFor, paused
       text: `1일 손실 한도 도달(${fmtUsdt(daily.pnlUsd)} / 한도 −${config.dailyLossPct}%) — 오늘 자동 진입을 멈춥니다.`,
     });
     setConfig((prev) => ({ ...prev, enabled: false }));
-    if (supported) void autoTradeStop(exchange).then(applyNative);
+    if (supported) void autoTradeStop().then(applyNative);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [daily.locked]);
 

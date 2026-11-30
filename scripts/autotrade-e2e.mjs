@@ -1113,7 +1113,7 @@ const readSymbolUi = (page) =>
   const fresh = await readSymbolUi(page);
   check(fresh.stored === 'crypto' && fresh.onCrypto, '허용 종목 기본값 = 전체 코인(crypto)', fresh.stored);
   check(fresh.buttons === 3, '허용 종목 3택(전체 코인·메이저 4종·주식선물 포함)', `${fresh.buttons}개`);
-  check(/주식선물 제외 모든 코인 선물/.test(fresh.hint), '전체 코인 설명 = 주식선물 제외 모든 코인 선물', fresh.hint);
+  check(/주식선물 제외 모든 비트겟 코인 선물/.test(fresh.hint), '전체 코인 설명 = 주식선물 제외 모든 코인 선물', fresh.hint);
   await page.locator('.auto-options').screenshot({ path: `${OUT}/75-auto-symbol-scope.png` }).catch(() => {});
 
   await page.locator('[data-auto-symbols="majors"]').click();
@@ -1132,7 +1132,7 @@ const readSymbolUi = (page) =>
   await saveGuards(page);
   const all = await readSymbolUi(page);
   check(all.stored === 'all' && all.onAll, '주식선물 포함 선택 → 설정 저장', all.stored);
-  check(/주식선물 포함 모든 USDT-M 종목/.test(all.hint), '주식선물 포함 설명', all.hint);
+  check(/주식선물 포함 모든 비트겟 USDT-M 종목/.test(all.hint), '주식선물 포함 설명', all.hint);
   check(errors.length === 0, '허용 종목 UI 콘솔 에러 0건', errors.slice(0, 2).join(' | '));
   await ctx.close();
 }

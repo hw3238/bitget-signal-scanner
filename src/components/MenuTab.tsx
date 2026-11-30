@@ -265,7 +265,7 @@ interface Props {
 
 const TITLES: Record<MenuView, string> = {
   alerts: '맞춤 알림 · 경제지표',
-  auto: '자동매매',
+  auto: '비트겟 자동매매',
   propr: 'Propr 5K 터보 시그널',
   surge: '급등 탐색기',
   whale: '고래 체결 테이프',
@@ -337,7 +337,7 @@ export function MenuTab({
           <button className="menu-back" onClick={() => onViewChange(null)} aria-label="메뉴로 돌아가기">
             ← 메뉴
           </button>
-          <b>{view === 'auto' ? `${EXCHANGES[exchange].koName} 자동매매` : TITLES[view]}</b>
+          <b>{view === 'auto' && exchange !== 'bitget' ? '자동매매 · 비트겟 전용' : TITLES[view]}</b>
         </div>
         {view === 'alerts' && <AlertsTab exchange={exchange} state={state} center={alerts} />}
         {view === 'auto' && (
@@ -472,12 +472,12 @@ export function MenuTab({
         <span className="menu-auto-emoji">🤖</span>
         <span className="menu-auto-copy">
           <b>
-            {EXCHANGES[exchange].koName} 자동매매 <i className="menu-hot">NEW</i>
+            비트겟 자동매매 <i className="menu-hot">NEW</i>
           </b>
           <span>
-            {exchange === 'binance'
-              ? '바이낸스 선물 시그널을 24시간 감시해 TP/SL 포함 자동 주문'
-              : '시그널을 24시간 감시해 TP/SL 포함 자동 주문'}
+            {exchange === 'bitget'
+              ? '시그널을 24시간 감시해 TP/SL 포함 자동 주문'
+              : `${EXCHANGES[exchange].koName} 모드 — 자동매매는 비트겟 전용`}
           </span>
           <em className={`menu-auto-badge ${autoTrade.config.enabled ? (autoTrade.tradeMode.mode === 'live' ? 'live' : 'demo') : 'off'}`} data-auto-menu-badge>
             {/* 라벨은 저장된 키의 계좌(tradeMode)와 서비스 가동 여부를 함께 따른다 — 실거래 키를 모의로 착각하지 않게. */}

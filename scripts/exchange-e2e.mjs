@@ -388,43 +388,34 @@ const run = async () => {
     surgeBinance.symbols.length > 0 && surgeBinance.symbols.every((s) => binance.symbols.size === 0 || binance.symbols.has(s)),
     `${surgeBinance.cards}건 · ${surgeBinance.symbols.slice(0, 5).join(',')}`,
   );
-  check('급등 탐색기(바이낸스): 원클릭 주문 가능(계좌 미연결 안내)', surgeBinance.orderBtns === 0 && /계좌를 연결하면 원클릭 주문/.test(surgeBinance.orderHint), surgeBinance.orderHint);
+  check('급등 탐색기(바이낸스): 원클릭 주문 없음 + 비트겟 전용 안내', surgeBinance.orderBtns === 0 && /비트겟 계좌 전용/.test(surgeBinance.orderHint), surgeBinance.orderHint);
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot('109-exchange-binance-surge');
   await page.locator('.menu-back').click();
   await page.waitForTimeout(400);
 
-  /* ---------- 6) 자동매매 = 바이낸스 계좌로도 동작 (v1.6.0) ---------- */
+  /* ---------- 6) 자동매매 = 비트겟 전용 안내 ---------- */
   await page.locator('.bottom-nav button[data-tab="menu"]').click();
   await page.waitForTimeout(400);
   await page.locator('.menu-row[data-menu="auto"], .menu-auto').first().click();
   await page.waitForSelector('[data-auto-root]', { timeout: 15000 });
   const auto = await page.evaluate(() => ({
     notice: !!document.querySelector('[data-auto-bitget-only]'),
+    text: (document.querySelector('[data-auto-bitget-only]')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
     title: (document.querySelector('.subview-nav b')?.textContent ?? '').trim(),
-    guide: (document.querySelector('.auto-guide')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
-    head: (document.querySelector('[data-auto-keys] h3')?.textContent ?? '').trim(),
-    passphrase: !!document.querySelector('[data-auto-input="passphrase"]'),
-    theme: document.documentElement.getAttribute('data-exchange'),
+    btn: (document.querySelector('[data-switch-bitget]')?.textContent ?? '').trim(),
   }));
-  check('바이낸스 모드 자동매매: 비트겟 전용 안내가 사라졌다', !auto.notice);
-  check('자동매매 화면 제목 = 바이낸스 자동매매', auto.title === '바이낸스 자동매매', auto.title);
-  check('API 연결 카드가 바이낸스 기준', /바이낸스 API 연결/.test(auto.head), auto.head);
-  check('바이낸스는 Passphrase 입력칸이 없다', !auto.passphrase);
-  check('발급 가이드도 바이낸스 선물 기준', /바이낸스|USDT-M 선물/.test(auto.guide), auto.guide.slice(0, 60));
-  check('바이낸스 모드 data-exchange=binance 테마', auto.theme === 'binance', String(auto.theme));
-  await shot('110-exchange-autotrade-binance');
-
-  // 마무리: 헤더 칩으로 비트겟 복귀(다음 구간은 비트겟 기준)
-  await page.locator('[data-exchange-chip]').click();
-  await page.waitForSelector('.exchange-sheet [data-exchange-option="bitget"]', { timeout: 8000 });
-  await page.locator('.exchange-sheet [data-exchange-option="bitget"]').click();
-  await page.waitForTimeout(1200);
-  const backToBitget = await page.evaluate(() => ({
+  check('바이낸스 모드 자동매매: 비트겟 전용 안내', auto.notice && /Bitget 계좌 전용/.test(auto.text), auto.text.slice(0, 80));
+  check('자동매매 화면 제목에 비트겟 전용 표시', /비트겟 전용/.test(auto.title), auto.title);
+  check('`Bitget으로 전환` 버튼', auto.btn === 'Bitget으로 전환', auto.btn);
+  await shot('110-exchange-autotrade-notice');
+  await page.locator('[data-switch-bitget]').click();
+  await page.waitForTimeout(900);
+  const afterSwitchBtn = await page.evaluate(() => ({
     chip: document.querySelector('[data-exchange-chip]')?.getAttribute('data-exchange-value'),
-    theme: document.documentElement.getAttribute('data-exchange'),
+    notice: !!document.querySelector('[data-auto-bitget-only]'),
   }));
-  check('헤더 칩으로 비트겟 복귀 · 테마도 비트겟', backToBitget.chip === 'bitget' && backToBitget.theme === 'bitget', JSON.stringify(backToBitget));
+  check('`Bitget으로 전환` 즉시 동작', afterSwitchBtn.chip === 'bitget' && !afterSwitchBtn.notice, JSON.stringify(afterSwitchBtn));
 
   /* ---------- 7) 설정 탭 거래소 카드 ---------- */
   await page.locator('.bottom-nav button[data-tab="settings"]').click();

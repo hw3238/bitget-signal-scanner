@@ -119,11 +119,10 @@ export default function App() {
   );
 
   const autoTrade = useAutoTrade({
-    // v1.6.0 — 비트겟·바이낸스 **모두** 자동매매. 훅은 지금 거래소의 키·계좌·감시만 보므로
-    // 바이낸스 시그널로 비트겟 주문이(또는 그 반대가) 나가지 않는다.
-    exchange: exchange ?? 'bitget',
-    signals: state.signals,
-    paused: false,
+    // 자동매매·원클릭 주문은 **비트겟 계좌 전용** — 바이낸스 모드에서는 시그널을 감시 대상에서 뺀다.
+    // (바이낸스 시그널로 비트겟 주문이 나가는 사고를 원천 차단)
+    signals: exchange === 'bitget' ? state.signals : [],
+    paused: exchange !== 'bitget',
     contracts: state.contracts,
     // 잔고(equity)와 종목 최대 배율을 함께 넘겨 잔고 구간별 유동 레버리지를 쓴다(v1.5.6)
     leverageFor: (signal, equity) =>
@@ -465,12 +464,14 @@ export default function App() {
             myTrades={myTrades.entries}
             onToggleMyTrade={myTrades.toggle}
             onQuickOrder={
-              // v1.6.0 — 두 거래소 모두 주문 가능. 주문은 지금 선택된 거래소 계좌로만 나간다.
-              (s) => {
-                void autoTrade.quickOrder(s).then((res) => {
-                  if (!res.ok) window.alert(res.message);
-                });
-              }
+              // 바이낸스 모드는 탐지 전용 — 비트겟 계좌로 주문이 나가지 않도록 버튼 자체를 숨긴다.
+              exchange === 'bitget'
+                ? (s) => {
+                    void autoTrade.quickOrder(s).then((res) => {
+                      if (!res.ok) window.alert(res.message);
+                    });
+                  }
+                : undefined
             }
             quickOrderMode={autoTrade.tradeMode.mode}
             quickOrderSymbol={autoTrade.busy?.startsWith('order:') ? autoTrade.busy.slice(6) : null}
@@ -541,6 +542,7 @@ export default function App() {
       {shareSignal && (
         <ShareModal
           signal={shareSignal}
+          exchange={exchange}
           leverage={shareLeverage}
           seed={autoTrade.accountBase.seed}
           auto={settings.leverageMode === 'auto'}

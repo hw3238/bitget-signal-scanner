@@ -134,7 +134,7 @@ export function SignalCard({
     type: 'button' as const,
     className: `copy-btn ${copied === kind ? 'done' : ''}`,
     'aria-label': `${label} 복사`,
-    title: `${label} 복사 — ${meta.koName} 주문 화면에 붙여넣기`,
+    title: `${label} 복사 — 비트겟 주문 화면에 붙여넣기`,
     onClick: (e: MouseEvent) => {
       e.stopPropagation();
       void copyField(kind, text);
@@ -280,7 +280,7 @@ export function SignalCard({
                 onConnectAccount();
               }}
             >
-              {meta.koName} 계좌 연결하기
+              비트겟 계좌 연결하기
             </button>
           )}
         </section>
@@ -334,7 +334,7 @@ export function SignalCard({
               </span>
             )}
             {plan.belowMinNotional && (
-              <span className="cockpit-warn">⚠️ {meta.koName} 최소 주문 금액 ${minNotionalUsd} 미만</span>
+              <span className="cockpit-warn">⚠️ 비트겟 최소 주문 금액 ${minNotionalUsd} 미만</span>
             )}
           </div>
         </section>

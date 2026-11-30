@@ -169,112 +169,23 @@ public class AutoTradeService extends Service {
      * 한 주기
      * ------------------------------------------------------------------ */
 
-    /** 지금 감시 중인 거래소 — active_exchange 는 플러그인이 시작·동기화 때 저장한다. */
-    private String exchange() {
-        return AutoTradeStore.activeExchange(this);
-    }
-
-    private boolean isBinance() {
-        return AutoTradeStore.BINANCE.equals(exchange());
-    }
-
-    private boolean hasKeys() {
-        return isBinance()
-                ? AutoTradeStore.binanceKeys(this) != null
-                : AutoTradeStore.keys(this, AutoTradeStore.BITGET) != null;
-    }
-
-    private String exchangeName() {
-        return isBinance() ? "바이낸스" : "비트겟";
-    }
-
-    /* ------------------------------------------------------------------ *
-     * 거래소 공통 호출 — 비트겟/바이낸스 분기는 이 블록에만 있다 (v1.6.0)
-     * ------------------------------------------------------------------ */
-
-    private JSONObject accountOf() throws Exception {
-        return isBinance() ? BinanceApi.account(AutoTradeStore.binanceKeys(this))
-                : BitgetApi.accounts(AutoTradeStore.keys(this, AutoTradeStore.BITGET));
-    }
-
-    private JSONArray positionsOf() throws Exception {
-        return isBinance() ? BinanceApi.positions(AutoTradeStore.binanceKeys(this))
-                : BitgetApi.positions(AutoTradeStore.keys(this, AutoTradeStore.BITGET));
-    }
-
-    private String posModeOf() {
-        try {
-            return isBinance() ? BinanceApi.posMode(AutoTradeStore.binanceKeys(this))
-                    : BitgetApi.holdMode(AutoTradeStore.keys(this, AutoTradeStore.BITGET), "BTCUSDT");
-        } catch (Exception e) {
-            return "one_way_mode";
-        }
-    }
-
-    /** 현재가(5초 캐시) — 실패하면 0 (호출부가 다음 주기로 미룬다) */
-    private double lastPriceOf(String symbol) {
-        try {
-            return isBinance() ? BinanceApi.lastPriceCached(AutoTradeStore.binanceKeys(this), symbol)
-                    : BitgetApi.lastPriceCached(symbol);
-        } catch (Exception e) {
-            return 0;
-        }
-    }
-
-    private BitgetApi.ContractLimits limitsOf(String symbol) {
-        return isBinance() ? BinanceApi.contractLimits(AutoTradeStore.binanceKeys(this), symbol)
-                : BitgetApi.contractLimits(symbol);
-    }
-
-    private JSONObject placeOrderOf(JSONObject body) throws Exception {
-        return isBinance() ? BinanceApi.placeOrder(AutoTradeStore.binanceKeys(this), body)
-                : BitgetApi.placeOrder(AutoTradeStore.keys(this, AutoTradeStore.BITGET), body);
-    }
-
-    private void closePositionOf(String symbol, String holdSide, String size, String posMode, String oid)
-            throws Exception {
-        if (isBinance()) {
-            BinanceApi.closePosition(AutoTradeStore.binanceKeys(this), symbol, holdSide, size, posMode, null, oid);
-        } else {
-            BitgetApi.closePosition(AutoTradeStore.keys(this, AutoTradeStore.BITGET), symbol, holdSide, size, posMode, null, oid);
-        }
-    }
-
-    private void setLeverageOf(String symbol, String leverage, String holdSide) {
-        if (isBinance()) {
-            try {
-                BinanceApi.setLeverage(AutoTradeStore.binanceKeys(this), symbol, leverage);
-                BinanceApi.setMarginType(AutoTradeStore.binanceKeys(this), symbol);
-            } catch (Exception ignored) {
-                /* 레버리지를 못 바꿔도 주문은 계좌 설정으로 시도한다 */
-            }
-        } else {
-            BitgetApi.setLeverage(AutoTradeStore.keys(this, AutoTradeStore.BITGET), symbol, leverage, holdSide);
-        }
-    }
-
-    private String formatError(Exception e) {
-        if (e instanceof BinanceApi.ApiException) return ((BinanceApi.ApiException) e).friendly();
-        if (e instanceof BitgetApi.ApiException) return ((BitgetApi.ApiException) e).friendly();
-        return e.getMessage() == null ? "알 수 없는 오류" : e.getMessage();
-    }
-
     private void tickOnce(JSONObject config) {
-        if (!hasKeys()) {
-            AutoTradeStore.addLog(this, "error", exchangeName() + " API 키가 없어 감시를 멈춥니다. 키를 다시 연결해 주세요.");
+        BitgetApi.Keys keys = AutoTradeStore.keys(this);
+        if (keys == null) {
+            AutoTradeStore.addLog(this, "error", "API 키가 없어 감시를 멈춥니다. 키를 다시 연결해 주세요.");
             stopSelf();
             return;
         }
         acquireWake();
         try {
-            tickBody(config);
+            tickBody(keys, config);
         } finally {
             if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         }
     }
 
     /** 한 주기 본체 — 어떤 경로로 끝나도 wake lock 은 tickOnce 의 finally 가 푼다. */
-    private void tickBody(JSONObject config) {
+    private void tickBody(BitgetApi.Keys keys, JSONObject config) {
         double equity = 0;
         // 가용 잔고 · 미실현 손익 — 웹이 서비스와 무관하게 최신 잔고를 읽도록 스냅숏에 함께 저장한다(v1.5.4).
         double available = 0;
@@ -283,25 +194,27 @@ public class AutoTradeService extends Service {
         int openPositions = 0;
         JSONArray heldPositions = new JSONArray();
         try {
-            JSONObject account = accountOf();
+            JSONObject account = BitgetApi.accounts(keys);
             equity = account.optDouble("equity", 0);
             available = account.optDouble("available", 0);
             unrealizedPL = account.optDouble("unrealizedPL", 0);
-            // 통합계정(UTA)·클래식 계정 중 어느 쪽인지 화면에 남긴다(비트겟만).
-            if (!isBinance()) {
-                AutoTradeStore.setAccountMode(this, account.optString("accountMode", BitgetApi.knownMode(AutoTradeStore.keys(this, AutoTradeStore.BITGET))));
-            }
+            // 통합계정(UTA)·클래식 계정 중 어느 쪽인지 화면에 남긴다.
+            AutoTradeStore.setAccountMode(this, account.optString("accountMode", BitgetApi.knownMode(keys)));
         } catch (Exception e) {
-            AutoTradeStore.addLog(this, "error", "계좌 조회 실패 — " + formatError(e));
+            AutoTradeStore.addLog(this, "error", "계좌 조회 실패 — " + friendly(e));
         }
-        posMode = posModeOf();
+        try {
+            posMode = BitgetApi.holdMode(keys, "BTCUSDT");
+        } catch (Exception ignored) {
+            /* 포지션 모드를 못 읽으면 단방향으로 시도 */
+        }
         boolean positionsOk = false;
         try {
-            heldPositions = positionsOf();
+            heldPositions = BitgetApi.positions(keys);
             openPositions = heldPositions.length();
             positionsOk = true;
         } catch (Exception e) {
-            AutoTradeStore.addLog(this, "error", "포지션 조회 실패 — " + formatError(e));
+            AutoTradeStore.addLog(this, "error", "포지션 조회 실패 — " + friendly(e));
         }
 
         /* --- 1일 손실 한도: KST 날짜가 바뀌면 기준선을 다시 잡는다 --- */
@@ -345,7 +258,7 @@ public class AutoTradeService extends Service {
         /* --- 🛡 조기 손절: SL 전에 진입 근거가 무너지면 선제 청산 (v1.5.4) --- */
         java.util.Set<String> earlyClosed = new java.util.HashSet<>();
         if (heldPositions.length() > 0) {
-            earlyClosed = checkEarlyExit(config, heldPositions, posMode);
+            earlyClosed = checkEarlyExit(keys, config, heldPositions, posMode);
             openPositions = Math.max(0, openPositions - earlyClosed.size());
         }
 
@@ -353,7 +266,7 @@ public class AutoTradeService extends Service {
         // 포지션 조회가 성공한 주기에만 돈다 — 조회 실패로 '포지션 없음'이 되면 완료 표시가 지워져
         // 다음 주기에 반익절을 두 번 넣을 수 있다. (포지션이 0건이면 청산된 기록 정리만 한다)
         if (positionsOk) {
-            checkPartialTp(config, heldPositions, posMode, earlyClosed, System.currentTimeMillis());
+            checkPartialTp(keys, config, heldPositions, posMode, earlyClosed, System.currentTimeMillis());
         }
 
         /* --- 감시 목록 확인 --- */
@@ -414,11 +327,11 @@ public class AutoTradeService extends Service {
 
                 double price;
                 try {
-                    price = lastPriceOf(symbol);
+                    price = BitgetApi.lastPriceCached(symbol);
                 } catch (Exception qe) {
                     if (!quoteFailed) {
                         quoteFailed = true;
-                        AutoTradeStore.addLog(this, "info", "시세 조회 실패 — 다음 주기에 다시 확인합니다. (" + formatError(qe) + ")");
+                        AutoTradeStore.addLog(this, "info", "시세 조회 실패 — 다음 주기에 다시 확인합니다. (" + friendly(qe) + ")");
                     }
                     keep.put(plan);
                     continue;
@@ -475,27 +388,27 @@ public class AutoTradeService extends Service {
                 int leverageValue = leverageFor(plan, symbol);
                 JSONObject order = buildOrder(plan, posMode, config, equity, available, leverageValue);
                 String leverage = String.valueOf(leverageValue);
-                setLeverageOf(symbol, leverage, hedge ? side : null);
+                BitgetApi.setLeverage(keys, symbol, leverage, hedge ? side : null);
                 JSONObject res;
                 try {
-                    res = placeOrderOf(order);
-                } catch (Exception oe) {
-                    String code = errorCode(oe);
-                    String message = formatError(oe);
-                    if (code != null && code.startsWith(BitgetApi.GUARD_PREFIX)) {
+                    res = BitgetApi.placeOrder(keys, order);
+                } catch (BitgetApi.ApiException oe) {
+                    if (oe.code != null && oe.code.startsWith(BitgetApi.GUARD_PREFIX)) {
                         // 앱이 미리 막은 주문(최소 금액·TP/SL 방향) — 감시에서 빼고 이유를 남긴다.
-                        AutoTradeStore.addLog(this, "info", base + " 진입 취소 — " + message);
+                        AutoTradeStore.addLog(this, "info", base + " 진입 취소 — " + oe.friendly());
                         continue;
                     }
-                    if (symbolGone(oe)) {
+                    if (oe.symbolGone()) {
                         // 종목 자체를 쓸 수 없다 — 오늘 제외 목록에 넣어 매 주기 반복 실패를 막는다.
                         AutoTradeStore.skipSymbol(this, symbol);
-                        AutoTradeStore.addLog(this, "block", base + " 오늘 감시 제외 — " + message);
+                        AutoTradeStore.addLog(this, "block", base + " 오늘 감시 제외 — " + oe.friendly());
                         continue;
                     }
                     // 자동 보정까지 했는데도 실패 — 한글 사유와 보정 내역을 함께 남긴다.
-                    AutoTradeStore.addLog(this, "error", base + " 주문 실패 — " + message
-                            + recoveryNote(recoveryOf(oe)));
+                    //  · 주문이 실제로 접수됐을 수 있으니 감시 목록에는 남겨 두고(중복은 clientOid 로 차단)
+                    //    다음 주기에 다시 판단한다.
+                    AutoTradeStore.addLog(this, "error", base + " 주문 실패 — " + oe.friendly()
+                            + recoveryNote(oe.recovery));
                     keep.put(plan);
                     continue;
                 }
@@ -520,8 +433,8 @@ public class AutoTradeService extends Service {
                 AutoTradeStore.addLog(this, "fill", text);
                 notifySignal("🤖 자동매매 체결", text);
             } catch (Exception e) {
-                AutoTradeStore.addLog(this, "error", base + " 주문 실패 — " + formatError(e)
-                        + " [" + (isBinance() ? "futures" : AutoTradeStore.accountMode(this)) + "]");
+                AutoTradeStore.addLog(this, "error", base + " 주문 실패 — " + friendly(e)
+                        + " [" + AutoTradeStore.accountMode(this) + "]");
                 /* 주문이 실제로 접수됐을 수 있으니 다음 주기까지 대기(중복 주문은 clientOid로 차단) */
                 keep.put(plan);
             }
@@ -543,7 +456,7 @@ public class AutoTradeService extends Service {
      *  · 청산한 포지션의 "SYMBOL|side" 집합을 돌려준다 — 같은 주기 중복 진입·포지션 수 계산에 쓴다.
      */
     private java.util.Set<String> checkEarlyExit(
-            JSONObject config, JSONArray held, String posMode) {
+            BitgetApi.Keys keys, JSONObject config, JSONArray held, String posMode) {
         java.util.Set<String> closed = new java.util.HashSet<>();
         boolean enabled = config.optBoolean("earlyStop", true);
         long now = System.currentTimeMillis();
@@ -563,7 +476,7 @@ public class AutoTradeService extends Service {
             double entry = p.optDouble("openPriceAvg", 0);
             double stop = p.optDouble("presetStopLossPrice", 0);
             double mark = p.optDouble("markPrice", 0);
-            double price = mark > 0 ? mark : lastPriceOf(symbol);
+            double price = mark > 0 ? mark : BitgetApi.lastPriceCached(symbol);
             if (!(entry > 0) || !(stop > 0) || !(price > 0)) continue;
             boolean longSide = !"short".equals(holdSide);
 
@@ -594,9 +507,7 @@ public class AutoTradeService extends Service {
 
             double[][] candles = new double[0][];
             try {
-                candles = isBinance()
-                        ? BinanceApi.candlesClosed(AutoTradeStore.binanceKeys(this), symbol, "15m", 40, 900_000L)
-                        : BitgetApi.candlesClosed(symbol, "15m", 40, 900_000L);
+                candles = BitgetApi.candlesClosed(symbol, "15m", 40, 900_000L);
             } catch (Exception ignored) {
                 /* 캔들을 못 읽으면 반대 시그널·본절 보호만으로 판단한다 */
             }
@@ -613,7 +524,7 @@ public class AutoTradeService extends Service {
                     + Long.toHexString(now % 10_000_000L);
             if (oid.length() > 36) oid = oid.substring(0, 36);
             try {
-                closePositionOf(symbol, holdSide, size, posMode, oid);
+                BitgetApi.closePosition(keys, symbol, holdSide, size, posMode, null, oid);
                 lastExitAt.put(key, now);
                 closed.add(key);
                 String text = String.format(Locale.US,
@@ -630,7 +541,7 @@ public class AutoTradeService extends Service {
             } catch (Exception e) {
                 // 실패해도 5분은 조용히 — 같은 오류로 매 주기 폭주하지 않게.
                 lastExitAt.put(key, now);
-                AutoTradeStore.addLog(this, "error", base + " 조기 손절 실패 — " + formatError(e));
+                AutoTradeStore.addLog(this, "error", base + " 조기 손절 실패 — " + friendly(e));
             }
         }
 
@@ -649,6 +560,7 @@ public class AutoTradeService extends Service {
      *  · 청산된 포지션의 목표 기록·완료 표시는 마지막에 정리한다(같은 종목 재진입 시 다시 반익절 가능).
      */
     private void checkPartialTp(
+            BitgetApi.Keys keys,
             JSONObject config,
             JSONArray held,
             String posMode,
@@ -683,13 +595,13 @@ public class AutoTradeService extends Service {
                 if (!(target > 0)) target = saved.optDouble("target", 0);
             }
             double mark = p.optDouble("markPrice", 0);
-            double price = mark > 0 ? mark : lastPriceOf(symbol);
+            double price = mark > 0 ? mark : BitgetApi.lastPriceCached(symbol);
             double total = p.optDouble("total", 0);
             if (!(entry > 0) || !(price > 0) || !(total > 0)) continue;
             if (!PartialTpRule.triggered(longSide, entry, stop, target, price)) continue;
 
             String base = symbol.replace("USDT", "");
-            BitgetApi.ContractLimits lim = limitsOf(symbol);
+            BitgetApi.ContractLimits lim = BitgetApi.contractLimits(symbol);
             if (lim == null) {
                 logPartialOnce(key, base + " 계약 단위를 확인하지 못해 이번 주기 반익절을 건너뜁니다.");
                 continue;
@@ -706,7 +618,7 @@ public class AutoTradeService extends Service {
             String oid = "pt" + Integer.toHexString(key.hashCode()) + Long.toHexString(now % 10_000_000L);
             if (oid.length() > 36) oid = oid.substring(0, 36);
             try {
-                closePositionOf(symbol, holdSide, plan.qty, posMode, oid);
+                BitgetApi.closePosition(keys, symbol, holdSide, plan.qty, posMode, null, oid);
                 AutoTradeStore.markPartialTpDone(this, key);
                 Double peak = peakR.get(key);
                 String text = String.format(Locale.US,
@@ -721,7 +633,7 @@ public class AutoTradeService extends Service {
                 AutoTradeStore.addLog(this, "partial", text);
                 notifySignal("💰 반익절 체결", text);
             } catch (Exception e) {
-                AutoTradeStore.addLog(this, "error", base + " 반익절 실패 — " + formatError(e));
+                AutoTradeStore.addLog(this, "error", base + " 반익절 실패 — " + friendly(e));
             }
         }
 
@@ -819,14 +731,14 @@ public class AutoTradeService extends Service {
      * 종목 최대 배율 — 계약 `maxLever`, 모르면 안전 상한 100x.
      * 공격적 스타일은 레버리지 상한을 두지 않고 이 선안에서 유동적으로 쓴다(v1.5.6).
      */
-    private int exchangeLeverageCap(String symbol) {
-        BitgetApi.ContractLimits lim = limitsOf(symbol);
+    private static int exchangeLeverageCap(String symbol) {
+        BitgetApi.ContractLimits lim = BitgetApi.contractLimits(symbol);
         if (lim != null && lim.maxLever > 0) return Math.min(lim.maxLever, 1000);
-        return isBinance() ? 125 : 100;
+        return 100;
     }
 
     /** 감시 항목의 레버리지 → 실제 주문 배율(계약 최대 배율·안전 상한 이내) */
-    private int leverageFor(JSONObject plan, String symbol) {
+    private static int leverageFor(JSONObject plan, String symbol) {
         int wanted = (int) Math.round(plan.optDouble("leverage", 1));
         return Math.max(1, Math.min(exchangeLeverageCap(symbol), wanted));
     }
@@ -868,10 +780,10 @@ public class AutoTradeService extends Service {
         int priceEndStep = plan.optInt("priceEndStep", 1);
         if (pricePlace < 0) {
             // 예전 웹 번들(캐시)이 보낸 감시 항목은 호가 정보가 없다 — 계약 API에서 직접 읽어 첫 주문부터 맟춘다.
-            BitgetApi.ContractLimits lim = limitsOf(symbol);
-            if (lim != null) {
-                pricePlace = lim.pricePlace;
-                priceEndStep = lim.priceEndStep;
+            int[] tick = BitgetApi.contractTick(symbol);
+            if (tick != null) {
+                pricePlace = tick[0];
+                priceEndStep = tick[1];
             }
         }
         String target = tickPrice(plan, "tpStr", "target", pricePlace, priceEndStep);
@@ -931,7 +843,7 @@ public class AutoTradeService extends Service {
             double avail = available > 0 ? Math.min(available, equity) : equity;
             double maxQty = avail * BitgetApi.AVAILABLE_MARGIN_RATIO * leverage / entry;
             if (qty > maxQty) qty = maxQty;
-            BitgetApi.ContractLimits lim = limitsOf(plan.optString("symbol", ""));
+            BitgetApi.ContractLimits lim = BitgetApi.contractLimits(plan.optString("symbol", ""));
             int vp = lim != null ? lim.volumePlace : plan.optInt("qtyDecimals", 8);
             double mult = lim != null ? lim.sizeMultiplier : plan.optDouble("sizeMultiplier", 0);
             String size = BitgetApi.floorToStep(qty, vp, mult);
@@ -952,10 +864,7 @@ public class AutoTradeService extends Service {
         if (exact != null && !exact.isEmpty()) return exact;
         double value = plan.optDouble(numKey, 0);
         if (!(value > 0)) return "";
-        if (pricePlace >= 0 && pricePlace <= 8) {
-            // 바이낸스 호가는 10^-pricePlace 단위(정수 배수 1) — 반올림만 하면 된다.
-            return String.format(Locale.US, "%." + pricePlace + "f", value);
-        }
+        if (pricePlace >= 0 && pricePlace <= 8) return BitgetApi.roundToTick(value, pricePlace, priceEndStep);
         return trim(value);
     }
 
@@ -976,23 +885,9 @@ public class AutoTradeService extends Service {
         return s.endsWith(".") ? s.substring(0, s.length() - 1) : s;
     }
 
-    /** 오류 코드 — 가드(`guard:`)·바이낸스 음수 코드·비트겟 코드 모두 */
-    private static String errorCode(Exception e) {
-        if (e instanceof BitgetApi.ApiException) return ((BitgetApi.ApiException) e).code;
-        if (e instanceof BinanceApi.ApiException) return ((BinanceApi.ApiException) e).code;
-        return null;
-    }
-
-    private static boolean symbolGone(Exception e) {
-        if (e instanceof BitgetApi.ApiException) return ((BitgetApi.ApiException) e).symbolGone();
-        if (e instanceof BinanceApi.ApiException) return ((BinanceApi.ApiException) e).symbolGone();
-        return false;
-    }
-
-    private static java.util.List<String> recoveryOf(Exception e) {
-        if (e instanceof BitgetApi.ApiException) return ((BitgetApi.ApiException) e).recovery;
-        if (e instanceof BinanceApi.ApiException) return ((BinanceApi.ApiException) e).recovery;
-        return java.util.Collections.emptyList();
+    private static String friendly(Exception e) {
+        if (e instanceof BitgetApi.ApiException) return ((BitgetApi.ApiException) e).friendly();
+        return e.getMessage() == null ? "알 수 없는 오류" : e.getMessage();
     }
 
     private static String dayKeyKst() {

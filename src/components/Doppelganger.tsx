@@ -8,7 +8,7 @@ import { CoinSelect } from './ui';
 import { DownloadIcon, RefreshIcon } from './Icons';
 import { ImageCardModal } from './ImageCardModal';
 import { drawDoppelCard } from './doppelCard';
-import type { Exchange } from '../lib/exchange';
+import { EXCHANGES, type Exchange } from '../lib/exchange';
 
 const PATTERN_OPTIONS = [18, 24, 36];
 const FUTURE_BARS = 12;
@@ -233,7 +233,7 @@ export function Doppelganger({ exchange, state }: { exchange: Exchange; state: S
           </section>
 
           <div className="feed-note">
-            비트겟 {base} {tf}봉 {candles.length}개 실데이터 · 최근 {patternLen}봉과 겹치지 않는 과거 구간을 피어슨
+            {EXCHANGES[exchange].koName} {base} {tf}봉 {candles.length}개 실데이터 · 최근 {patternLen}봉과 겹치지 않는 과거 구간을 피어슨
             상관계수로 비교합니다. 과거 패턴은 미래를 보장하지 않습니다.
           </div>
         </>

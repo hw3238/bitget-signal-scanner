@@ -408,7 +408,7 @@ export function SurgeExplorer({ exchange, state, account, autoTrade }: Props) {
                 )
               ) : (
                 <span className="surge-order-hint" data-order-hint>
-                  계좌를 연결하면 원클릭 주문
+                  바이낸스 모드 · 주문은 비트겟 계좌 전용
                 </span>
               )}
               <button
