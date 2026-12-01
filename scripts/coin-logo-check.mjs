@@ -286,33 +286,15 @@ const run = async () => {
     check('1000 단위 파생 심볼 정규화', true, '해당 종목 없음 — 생략');
   }
 
-  /* ---------- 4) 주식선물 글자 아바타 ---------- */
-  await page.locator('.segmented button', { hasText: '주식선물' }).first().click();
-  // 스캔이 도는 중에는 목록이 갱신되므로 필터가 반영된 뒤(스캔 종료) 카드 상태를 읽는다.
-  await page.waitForFunction(
-    () => {
-      const b = document.querySelector('.rescan');
-      return !!b && !b.classList.contains('busy');
-    },
-    { timeout: 180000 },
+  /* ---------- 4) 주식선물 제거(v1.6.1) — 필터도 카드도 남아 있지 않다 ---------- */
+  const assets = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-asset-filter] button')].map((b) => b.textContent?.trim()),
   );
-  await page.waitForTimeout(1200);
-  const stock = await page.evaluate(() => {
-    const cards = [...document.querySelectorAll('.signal-card:not(.skeleton)')];
-    const row = cards.find((c) => c.querySelector('.asset')?.textContent?.trim() === '주식선물');
-    if (!row) return null;
-    return {
-      base: row.querySelector('.sym')?.textContent?.trim(),
-      asset: row.querySelector('.asset')?.textContent?.trim(),
-      hasImg: !!row.querySelector('.sym-logo img'),
-      text: row.querySelector('.sym-logo-text')?.textContent?.trim(),
-    };
-  });
-  check(
-    '주식선물 카드는 글자 아바타(이미지 없음)',
-    !stock || (!stock.hasImg && !!stock.text),
-    stock ? `${stock.base} · ${stock.asset} · ${stock.text}` : '주식선물 시그널 없음',
+  check('자산 필터에 주식선물 없음(코인·전체)', !assets.includes('주식선물') && assets.includes('코인'), assets.join('|'));
+  const stockCards = await page.evaluate(
+    () => [...document.querySelectorAll('.signal-card:not(.skeleton) .asset')].filter((e) => e.textContent?.trim() === '주식선물').length,
   );
+  check('주식선물 카드 0건', stockCards === 0, `${stockCards}건`);
   await page.locator('.segmented button', { hasText: '코인' }).first().click();
   await page.waitForTimeout(800);
 
