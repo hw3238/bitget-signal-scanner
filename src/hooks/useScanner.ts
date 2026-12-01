@@ -185,21 +185,30 @@ export function useScanner({ refreshSec, autoStart = true, favoriteSymbols = [],
       const cached = contractsRef.current;
       const contractCacheFresh =
         !!cached && cached.exchange === ex && now - cached.at <= 10 * 60_000;
-      const { tickers, source } = await fetchMarketTickers(
+      const { tickers: rawTickers, source } = await fetchMarketTickers(
         ex,
         contractCacheFresh && cached ? cached.list.map((c) => c.symbol) : undefined,
       );
       if (stale()) return;
-      const tickerMap = new Map(tickers.map((t) => [t.symbol, t]));
 
       let contracts: Contract[];
       if (contractCacheFresh && cached) {
         contracts = cached.list;
       } else {
-        contracts = await fetchMarketContracts(ex, tickers, source);
+        contracts = await fetchMarketContracts(ex, rawTickers, source);
         if (stale()) return;
         contractsRef.current = { list: contracts, at: Date.now(), exchange: ex };
       }
+
+      // 비트겟 시세 API 는 주식 선물·금·지수(RWA) 티커까지 내려준다(v1.6.1 — 주식 선물 제거).
+      // 계약 목록에 없는 종목은 **코인 유니버스가 아니므로** 시세에서도 빼야
+      // 시황·알림·탐색기 목록에 코인처럼 섞이지 않는다.
+      const contractSymbols = new Set(contracts.map((c) => c.symbol));
+      const tickers =
+        ex === 'bitget' && contractSymbols.size > 0
+          ? rawTickers.filter((t) => contractSymbols.has(t.symbol))
+          : rawTickers;
+      const tickerMap = new Map(tickers.map((t) => [t.symbol, t]));
 
       /* ---------- 1) 티커만으로 기존 결과 즉시 새로고침(현재가·수익률 0.3초 반영) ---------- */
       if (analysesRef.current.length) {

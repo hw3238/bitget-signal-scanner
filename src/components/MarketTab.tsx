@@ -74,6 +74,8 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
     const assetOf = new Map<string, AssetClass>(state.contracts.map((c) => [c.symbol, c.asset]));
     const decimalsOf = new Map<string, number | undefined>(state.contracts.map((c) => [c.symbol, c.decimals]));
     const rows: Row[] = state.tickers
+      // 계약 목록에 없는 시세(주식 선물·금·지수 RWA)는 코인 시황이 아니다.
+      .filter((t) => assetOf.size === 0 || assetOf.has(t.symbol))
       .map((t) => {
         const asset = assetOf.get(t.symbol) ?? 'crypto';
         const interval = funding.get(t.symbol)?.interval ?? 8;

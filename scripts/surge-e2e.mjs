@@ -334,7 +334,7 @@ const run = async () => {
     );
     const vols = rows.map((r) => r.v);
     const avg20 = vols.slice(-21, -1).reduce((a, b) => a + b, 0) / 20;
-    const ratio = Math.max(vols.at(-1) / avg20, vols.at(-2) / avg20);
+    const ratio = Math.max(...vols.slice(-4)) / avg20;
     const shownRatio = num((first.reqs.find((r) => r.key === 'volumeAbsorption')?.value ?? '').match(/([\d.]+)/)?.[1]);
     check(
       `교차검증 ${base}: 거래량 배수 = 캔들 재계산`,
