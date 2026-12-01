@@ -110,7 +110,7 @@ const run = async () => {
 
   /**
    * 진행중 '코인' 시그널이 하나도 없는 시간대에도 카드 검증을 이어갈 수 있게 필터를 넓힌다.
-   *  ① 카드가 0장이면 '종료 포함'  ② 진행중 카드가 0장이면 자산 '전체'(코인+주식선물)
+   *  ① 카드가 0장이면 '종료 포함'  ② 진행중 카드가 0장이면 자산 '전체'
    *  스캐너 탭은 다른 탭에 다녀오면 필터가 기본값으로 돌아가므로, 탭 복귀 때마다 다시 부른다.
    */
   const relaxPage = async (target, { widen = true } = {}) => {
@@ -230,7 +230,7 @@ const run = async () => {
       quick: [...tab.querySelectorAll('.quick-chip')].map((b) => clean(b.textContent)),
     };
   });
-  check('자산 필터 = 코인·주식선물·전체 (기본 코인)', coin.assetTabs.map((a) => a.t).join('|') === '코인|주식선물|전체' && coin.assetTabs[0].on, coin.assetTabs.map((a) => (a.on ? `[${a.t}]` : a.t)).join(' '));
+  check('자산 필터 = 코인·전체 (기본 코인 · 주식선물 제거)', coin.assetTabs.map((a) => a.t).join('|') === '코인|전체' && coin.assetTabs[0].on, coin.assetTabs.map((a) => (a.on ? `[${a.t}]` : a.t)).join(' '));
   check('카드는 코인 종목만', coin.cards > 0 && coin.assets.every((a) => a === '코인'), `${coin.cards}건 · ${coin.assets.join('/')}`);
   check('FX·랏(Lot)·벤티지 UI 0건', !coin.fxText && coin.fxNodes === 0, `텍스트=${coin.fxText} 노드=${coin.fxNodes}`);
   check('퀵 필터 = 비트·이더·솔', coin.quick.length === 3 && /비트/.test(coin.quick[0]) && /이더/.test(coin.quick[1]) && /솔/.test(coin.quick[2]), coin.quick.join(' '));

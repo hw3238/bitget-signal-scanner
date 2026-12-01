@@ -26,7 +26,7 @@ export type NotifyTarget = 'top3' | 'majors' | 'all';
 export const NOTIFY_TARGETS: { key: NotifyTarget; label: string; desc: string }[] = [
   { key: 'top3', label: '비트·이더·솔', desc: 'BTC · ETH · SOL 세 종목만 알립니다' },
   { key: 'majors', label: '주요 코인', desc: '비트·이더·솔을 포함한 주요 코인 20종목' },
-  { key: 'all', label: '전체 종목', desc: '코인과 주식선물 전 종목' },
+  { key: 'all', label: '전체 종목', desc: '비트겟 코인 전 종목' },
 ];
 
 export type NotifyPermission = 'granted' | 'denied' | 'default' | 'unsupported';
@@ -61,8 +61,8 @@ export function matchesNotifyTarget(
   target: NotifyTarget,
 ): boolean {
   if (signal.state !== 'open') return false;
-  // FX는 스캔·알림 대상에서 제외 — 앱은 코인·주식선물만 다룬다.
-  if (signal.asset === 'fx') return false;
+  // FX와 (제거된) 주식 선물은 스캔·알림 대상이 아니다 — 코인 시그널만 알린다.
+  if (signal.asset !== 'crypto') return false;
   if (target === 'all') return true;
   if (target === 'top3') return (PRIORITY_COINS as readonly string[]).includes(signal.symbol);
   return (MAJOR_COINS as readonly string[]).includes(signal.symbol);

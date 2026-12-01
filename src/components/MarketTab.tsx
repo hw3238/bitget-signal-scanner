@@ -11,14 +11,12 @@ import { DownloadIcon } from './Icons';
 
 interface Props {
   state: ScanState;
-  /** 현재 거래소 — 바이낸스 모드에는 주식선물 탭과 비트겟 펀딩 조회를 쓰지 않는다 */
+  /** 현재 거래소 — 바이낸스 모드에는 비트겟 펀딩 조회를 쓰지 않는다 */
   exchange: Exchange;
   onRescan: () => void;
   /** 📰 실시간 코인 뉴스 화면으로 바로가기(메뉴 하위 화면) */
   onOpenNews?: () => void;
 }
-
-type Tab = 'crypto' | 'stock';
 
 interface Row extends Ticker {
   asset: AssetClass;
@@ -34,13 +32,7 @@ interface Row extends Ticker {
 const SQUEEZE_RATE = 0.05; // 8시간 0.05% (연 54.75%) 이상을 과열로 본다
 
 export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
-  const [tab, setTab] = useState<Tab>('crypto');
   const bitget = exchange === 'bitget';
-
-  // 바이낸스 모드에는 주식선물이 없다 — 숨은 탭에 머무르지 않게 돌려놓는다.
-  useEffect(() => {
-    if (!bitget && tab === 'stock') setTab('crypto');
-  }, [bitget, tab]);
   const [fearGreed, setFearGreed] = useState<FearGreed | null>(null);
   const [funding, setFunding] = useState<Map<string, FundingInfo>>(new Map());
   const [baseline, setBaseline] = useState<OiBaseline | null>(null);
@@ -97,10 +89,11 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
           oiChange: oiChangePct(oiUsd, baseline?.oi[t.symbol]),
         };
       })
-      .filter((t) => t.quoteVolume > 150_000 && Number.isFinite(t.change24h));
+      .filter((t) => t.quoteVolume > 150_000 && Number.isFinite(t.change24h))
+      // 주식 선물(v1.6.1에서 제거)은 시장 목록에도 넣지 않는다.
+      .filter((t) => t.asset === 'crypto');
 
-    const cryptos = rows.filter((r) => r.asset === 'crypto');
-    const stocks = rows.filter((r) => r.asset === 'stock');
+    const cryptos = rows;
 
     const summary = (list: Row[]) => {
       const up = list.filter((r) => r.change24h > 0).length;
@@ -133,7 +126,6 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
 
     return {
       crypto: view(cryptos),
-      stock: view(stocks),
       longSqueeze: liquid(cryptos).filter((r) => r.fundingRate >= SQUEEZE_RATE).length,
       shortSqueeze: liquid(cryptos).filter((r) => r.fundingRate <= -SQUEEZE_RATE).length,
       majors: (['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT'] as const)
@@ -142,7 +134,7 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
     };
   }, [state.tickers, state.contracts, funding, baseline]);
 
-  const view = data[tab];
+  const view = data.crypto;
   const refreshed = state.tickersAt
     ? new Date(state.tickersAt).toLocaleTimeString('ko-KR', {
         hour12: false,
@@ -215,21 +207,11 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
           <div>
             <div className="summary-title">시황 · {EXCHANGES[exchange].marketLine}</div>
             <div className="summary-sub">
-              {tab === 'crypto' ? `코인 ${view.count}종목` : `주식·ETF 선물 ${view.count}종목`} · 티커 갱신 {refreshed}{' '}
+              코인 {view.count}종목 · 티커 갱신 {refreshed}{' '}
               KST · {marketSourceLabel(state.source)}
             </div>
           </div>
           <div className="market-actions">
-            <div className="segmented">
-              <button className={tab === 'crypto' ? 'on' : ''} onClick={() => setTab('crypto')}>
-                코인
-              </button>
-              {bitget && (
-                <button className={tab === 'stock' ? 'on' : ''} onClick={() => setTab('stock')} data-market-stock>
-                  주식선물
-                </button>
-              )}
-            </div>
             <button className="ghost-btn small" onClick={() => setBriefing(true)}>
               <DownloadIcon size={14} /> 속보 카드
             </button>
@@ -270,70 +252,66 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
           </div>
         </div>
 
-        {tab === 'crypto' && (
-          <div className="fear-row">
-            <div className="fear-gauge">
-              <span>공포·탐욕</span>
-              <b className={fgTone}>{fearGreed ? fearGreed.value : '—'}</b>
-              <i>{fearGreed ? fearGreed.label : loadingExtra ? '불러오는 중' : '데이터 없음'}</i>
-            </div>
-            <div className="fear-bar" aria-hidden>
-              <div className="fear-fill" style={{ width: `${Math.max(4, Math.min(100, fgValue))}%` }} />
-            </div>
-            <div className="fear-scale">
-              <span>공포</span>
-              <span>탐욕</span>
-            </div>
+        <div className="fear-row">
+          <div className="fear-gauge">
+            <span>공포·탐욕</span>
+            <b className={fgTone}>{fearGreed ? fearGreed.value : '—'}</b>
+            <i>{fearGreed ? fearGreed.label : loadingExtra ? '불러오는 중' : '데이터 없음'}</i>
           </div>
-        )}
+          <div className="fear-bar" aria-hidden>
+            <div className="fear-fill" style={{ width: `${Math.max(4, Math.min(100, fgValue))}%` }} />
+          </div>
+          <div className="fear-scale">
+            <span>공포</span>
+            <span>탐욕</span>
+          </div>
+        </div>
       </section>
 
-      {tab === 'crypto' && (
-        <section className="panel squeeze-panel">
-          <header className="panel-head">
-            <h3>펀딩비 · OI 스퀴즈 레이더</h3>
-            <span className="panel-note">
-              롱 과열 {data.longSqueeze} · 숏 과열 {data.shortSqueeze}
-            </span>
-          </header>
-          <ul className="squeeze-list">
-            {view.squeeze.map((r) => {
-              const longHot = r.fundingRate >= SQUEEZE_RATE;
-              const shortHot = r.fundingRate <= -SQUEEZE_RATE;
-              return (
-                <li key={r.symbol}>
-                  <div className="squeeze-main">
-                    <b>{r.label}</b>
-                    <span>
-                      OI {fmtVolume(r.oiUsd)}
-                      {r.oiChange != null && (
-                        <i className={r.oiChange >= 0 ? 'up' : 'down'}>
-                          {' '}
-                          {r.oiChange >= 0 ? '+' : ''}
-                          {r.oiChange.toFixed(1)}%
-                        </i>
-                      )}
-                    </span>
-                  </div>
-                  <div className="squeeze-funding">
-                    <b className={longHot ? 'up' : shortHot ? 'down' : ''}>{r.fundingRate.toFixed(4)}%</b>
-                    <span>연 {r.annual.toFixed(1)}%</span>
-                  </div>
-                  <span className={`squeeze-badge ${longHot ? 'long' : shortHot ? 'short' : 'calm'}`}>
-                    {longHot ? '롱 스퀴즈 주의' : shortHot ? '숏 스퀴즈 주의' : '정상'}
+      <section className="panel squeeze-panel">
+        <header className="panel-head">
+          <h3>펀딩비 · OI 스퀴즈 레이더</h3>
+          <span className="panel-note">
+            롱 과열 {data.longSqueeze} · 숏 과열 {data.shortSqueeze}
+          </span>
+        </header>
+        <ul className="squeeze-list">
+          {view.squeeze.map((r) => {
+            const longHot = r.fundingRate >= SQUEEZE_RATE;
+            const shortHot = r.fundingRate <= -SQUEEZE_RATE;
+            return (
+              <li key={r.symbol}>
+                <div className="squeeze-main">
+                  <b>{r.label}</b>
+                  <span>
+                    OI {fmtVolume(r.oiUsd)}
+                    {r.oiChange != null && (
+                      <i className={r.oiChange >= 0 ? 'up' : 'down'}>
+                        {' '}
+                        {r.oiChange >= 0 ? '+' : ''}
+                        {r.oiChange.toFixed(1)}%
+                      </i>
+                    )}
                   </span>
-                </li>
-              );
-            })}
-            {view.squeeze.length === 0 && <li className="mv-empty">거래대금이 충분한 종목이 없습니다.</li>}
-          </ul>
-          <p className="panel-note squeeze-note">
-            8시간 펀딩비가 ±0.05%를 넘으면 과열 배지가 붙습니다. OI 변동률은 비트겟에 과거 OI API가 없어 COTA가
-            5분 이상 전에 관측한 기록과 비교한 값입니다.
-            {baseline ? ` (기준 ${new Date(baseline.at).toLocaleTimeString('ko-KR', { hour12: false, hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' })} KST)` : ''}
-          </p>
-        </section>
-      )}
+                </div>
+                <div className="squeeze-funding">
+                  <b className={longHot ? 'up' : shortHot ? 'down' : ''}>{r.fundingRate.toFixed(4)}%</b>
+                  <span>연 {r.annual.toFixed(1)}%</span>
+                </div>
+                <span className={`squeeze-badge ${longHot ? 'long' : shortHot ? 'short' : 'calm'}`}>
+                  {longHot ? '롱 스퀴즈 주의' : shortHot ? '숏 스퀴즈 주의' : '정상'}
+                </span>
+              </li>
+            );
+          })}
+          {view.squeeze.length === 0 && <li className="mv-empty">거래대금이 충분한 종목이 없습니다.</li>}
+        </ul>
+        <p className="panel-note squeeze-note">
+          8시간 펀딩비가 ±0.05%를 넘으면 과열 배지가 붙습니다. OI 변동률은 비트겟에 과거 OI API가 없어 COTA가
+          5분 이상 전에 관측한 기록과 비교한 값입니다.
+          {baseline ? ` (기준 ${new Date(baseline.at).toLocaleTimeString('ko-KR', { hour12: false, hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' })} KST)` : ''}
+        </p>
+      </section>
 
       <div className="panel-grid">
         {list('상승 TOP', view.gainers, 'up')}

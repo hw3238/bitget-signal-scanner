@@ -202,7 +202,7 @@ const run = async () => {
   );
   check(
     '카드 설명 문구',
-    /바이낸스 USDT 마켓/.test(gate.descs[0]) && /비트겟 USDT-M 선물/.test(gate.descs[1]),
+    /바이낸스 USDT 마켓/.test(gate.descs[0]) && /비트겟 USDT-M 코인 선물/.test(gate.descs[1]),
     gate.descs.join(' / '),
   );
   check(
@@ -237,7 +237,7 @@ const run = async () => {
     /^바이낸스 (선물|현물 데이터)$/.test(afterPick.source),
     afterPick.source,
   );
-  check('바이낸스 모드: 주식선물 필터 없음', !afterPick.assets.includes('주식선물') && afterPick.assets.includes('코인'), afterPick.assets.join(','));
+  check('바이낸스 모드: 자산 필터 = 코인·전체(주식선물 없음)', !afterPick.assets.includes('주식선물') && afterPick.assets.includes('코인'), afterPick.assets.join(','));
   check('바이낸스 모드: 원클릭 주문 버튼 없음', afterPick.quick === 0, `${afterPick.quick}건`);
   const cardSymbols = afterPick.cards
     .map((c) => (c.symbol ? c.symbol : (c.text.match(/\b[A-Z0-9]{3,}USDT\b/) ?? [])[0]))
@@ -248,7 +248,7 @@ const run = async () => {
     `${cardSymbols.length}건 · ${cardSymbols.slice(0, 6).join(',')}`,
   );
   check(
-    '바이낸스 모드: 비트겟 전용 주식선물(STOCK) 카드 없음',
+    '바이낸스 모드: 주식선물(STOCK) 카드 없음',
     !afterPick.cards.some((c) => /STOCK|주식선물/.test(c.text)),
   );
   // 실시간 교차검증 — 카드 가격 = 바이낸스 24h 티커 lastPrice
@@ -327,7 +327,7 @@ const run = async () => {
   check('Bitget 전환 → 저장값 변경', afterSwitch.stored === 'bitget', String(afterSwitch.stored));
   check('Bitget 전환 → 칩·요약 줄 변경', afterSwitch.chip === 'bitget' && /비트겟 USDT-M 선물/.test(afterSwitch.summary), afterSwitch.summary);
   check('Bitget 전환 → 출처 배지 = 비트겟 선물', afterSwitch.source === '비트겟 선물', afterSwitch.source);
-  check('Bitget 모드: 주식선물 필터 복귀', afterSwitch.assets.includes('주식선물'), afterSwitch.assets.join(','));
+  check('Bitget 모드: 자산 필터에도 주식선물 없음', !afterSwitch.assets.includes('주식선물') && afterSwitch.assets.includes('코인'), afterSwitch.assets.join(','));
   check(
     'Bitget 전환 → 카드가 전부 비트겟 마켓(이전 바이낸스 목록 비움)',
     afterSwitch.cards.length > 0 && afterSwitch.cards.every((s) => bitget.size === 0 || bitget.has(s)),

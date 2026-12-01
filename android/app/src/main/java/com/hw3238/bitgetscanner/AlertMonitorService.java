@@ -497,7 +497,7 @@ public class AlertMonitorService extends Service {
             return out;
         }
         if ("all".equals(target)) {
-            // 거래대금 상위 36종목(코인만) — 주식선물·스테이블은 뺀다
+            // 거래대금 상위 36종목(코인만) — 연구/스테이블·RWA는 뺀다
             List<String> symbols = new ArrayList<>(volumeCache.keySet());
             symbols.sort((a, b) -> Double.compare(volumeCache.getOrDefault(b, 0.0), volumeCache.getOrDefault(a, 0.0)));
             Set<String> skip = new HashSet<>();

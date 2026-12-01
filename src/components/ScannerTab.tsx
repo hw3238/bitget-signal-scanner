@@ -13,7 +13,7 @@ import { SignalCard } from './SignalCard';
 import { CloseIcon, RefreshIcon, SearchIcon, StarIcon } from './Icons';
 
 interface Props {
-  /** 현재 선택된 거래소 — 바이낸스 모드에서는 주식선물 필터를 숨긴다 */
+  /** 현재 선택된 거래소 — 스캔 유니버스·시세 출처가 거래소를 따른다 */
   exchange: Exchange;
   state: ScanState;
   settings: Settings;
@@ -38,7 +38,7 @@ interface Props {
   quickOrderSymbol?: string | null;
 }
 
-type AssetFilter = 'crypto' | 'stock' | 'all';
+type AssetFilter = 'crypto' | 'all';
 
 /** 주력 종목 원클릭 퀵 필터 */
 const QUICK_FILTERS: { key: string; label: string; query: string; asset: AssetFilter; hint: string }[] = [
@@ -81,12 +81,6 @@ export function ScannerTab({
   const [favOnly, setFavOnly] = useState(false);
   const [query, setQuery] = useState('');
   const [visible, setVisible] = useState(PAGE_SIZE);
-  const bitget = exchange === 'bitget';
-
-  // 바이낸스 모드에는 주식선물이 없다 — 필터가 숨겨진 채로 남아 결과를 가리지 않게 되돌린다.
-  useEffect(() => {
-    if (!bitget && asset === 'stock') setAsset('crypto');
-  }, [bitget, asset]);
 
   const terms = useMemo(() => query.trim().toLowerCase().split(/\s+/).filter(Boolean), [query]);
 
@@ -98,13 +92,13 @@ export function ScannerTab({
     setVisible(PAGE_SIZE);
   }, [query, asset, tf, onlyOpen, favOnly, settings.minRR]);
 
-  /** 코인·주식선물만 — FX는 스캔 대상에서 빠졌다. */
-  const baseSignals = useMemo(() => state.signals.filter((s) => s.asset !== 'fx'), [state.signals]);
+  /** 코인 시그널만 — FX와 (제거된) 주식 선물은 스캔 대상에서 빠졌다. */
+  const baseSignals = useMemo(() => state.signals.filter((s) => s.asset === 'crypto'), [state.signals]);
   const openSignals = useMemo(
     () => baseSignals.filter((s) => s.state === 'open'),
     [baseSignals],
   );
-  const scanFavorites = useMemo(() => favorites.filter((f) => f.signal.asset !== 'fx'), [favorites]);
+  const scanFavorites = useMemo(() => favorites.filter((f) => f.signal.asset === 'crypto'), [favorites]);
 
   const counts = useMemo(
     () => ({
@@ -113,7 +107,6 @@ export function ScannerTab({
       h1: openSignals.filter((s) => s.tf === '1H').length,
       h4: openSignals.filter((s) => s.tf === '4H').length,
       crypto: openSignals.filter((s) => s.asset === 'crypto').length,
-      stock: openSignals.filter((s) => s.asset === 'stock').length,
     }),
     [openSignals],
   );
@@ -168,8 +161,8 @@ export function ScannerTab({
   const activeQuick = QUICK_FILTERS.find((q) => q.query.toLowerCase() === query.trim().toLowerCase());
 
   // 시그널이 실린 마켓 수 — 마켓 실측·전수 검증 어느 근거로 채택됐든 신호가 있는 마켓을 센다
-  const qualified = state.analyses.filter((a) => a.asset !== 'fx' && a.signals.length > 0).length;
-  const marketCount = state.analyses.filter((a) => a.asset !== 'fx').length;
+  const qualified = state.analyses.filter((a) => a.asset === 'crypto' && a.signals.length > 0).length;
+  const marketCount = state.analyses.filter((a) => a.asset === 'crypto').length;
   const scanning = state.status === 'scanning';
   const pct = state.progress.total ? Math.round((state.progress.done / state.progress.total) * 100) : 0;
   /** 마지막 스캔 소요 — 캐시만 반영했는지 새로 받았는지 함께 보여준다. */
@@ -292,7 +285,6 @@ export function ScannerTab({
             {(
               [
                 ['crypto', '코인'],
-                ...(bitget ? ([['stock', '주식선물']] as [AssetFilter, string][]) : []),
                 ['all', '전체'],
               ] as [AssetFilter, string][]
             ).map(([key, label]) => (
@@ -394,7 +386,7 @@ export function ScannerTab({
                 settings.leverageMode === 'auto'
                   ? 'COTA 추천 배율(잔고·손절폭 기준)'
                   : `레버리지 ${settings.leverage}x 고정`
-              } · 코인 ${counts.crypto}건${bitget ? ` · 주식선물 ${counts.stock}건` : ''}`}
+              } · 코인 ${counts.crypto}건`}
         </span>
       </div>
 

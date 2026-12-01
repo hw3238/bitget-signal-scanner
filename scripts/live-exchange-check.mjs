@@ -184,7 +184,7 @@ if ((await page.locator('.scanner-tab .signal-card:not(.skeleton)').count()) ===
 const g = await readScanner();
 check(g.stored === 'bitget', '라이브 Bitget 전환 → 저장', String(g.stored));
 check(g.source === '비트겟 선물', '라이브 출처 배지 = 비트겟 선물', g.source);
-check(g.assets.includes('주식선물'), '라이브 비트겟: 주식선물 필터 복귀', g.assets.join(','));
+check(!g.assets.includes('주식선물') && g.assets.includes('코인'), '라이브 비트겟: 주식선물 필터 없음', g.assets.join(','));
 check(g.cards > 0, '라이브 비트겟 시그널 카드 렌더', `${g.cards}건 · ${g.symbols.slice(0, 5).join(',')}`);
 await page.screenshot({ path: `${OUT}/117-live-bitget-signals.png` });
 

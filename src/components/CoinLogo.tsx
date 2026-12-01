@@ -15,7 +15,7 @@ interface Props {
 /**
  * 종목 로고.
  * 내장 코인 아이콘(매니페스트에 있는 코인)을 먼저 보여 주고, 아이콘이 없는
- * 신규 코인·주식선물은 토스 스타일 둥근 글자 아바타로 깔끔하게 남긴다.
+ * 신규 코인은 토스 스타일 둥근 글자 아바타로 깔끔하게 남긴다.
  * 깨진 이미지 아이콘은 노출하지 않는다.
  */
 export function CoinLogo({ base, asset, side, size = 40, className = '' }: Props) {

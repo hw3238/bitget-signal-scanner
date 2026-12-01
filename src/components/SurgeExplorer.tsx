@@ -237,7 +237,7 @@ export function SurgeExplorer({ exchange, state, account, autoTrade }: Props) {
           <div>
             <div className="summary-title">
               🚀 급등 탐색기
-              <span className="tool-badge">6요건 {SURGE_MAX_SCORE}점</span>
+              <span className="tool-badge">바닥 반전 6요건 {SURGE_MAX_SCORE}점</span>
               {top && <span className="tool-badge up">TOP {top.base}</span>}
             </div>
             <div className="summary-sub" data-surge-sub>
@@ -265,7 +265,7 @@ export function SurgeExplorer({ exchange, state, account, autoTrade }: Props) {
 
         <div className="surge-kpis">
           <div className="surge-kpi">
-            <span>오늘의 급등 유망 TOP</span>
+            <span>오늘의 바닥 반전 TOP</span>
             <b data-surge-top>{top ? top.base : '—'}</b>
             <em data-surge-top-score>{top ? `${top.score}점 · ${top.passed}/6 · ${top.plan.rr.toFixed(1)}R` : '탐색 중'}</em>
           </div>
@@ -302,7 +302,7 @@ export function SurgeExplorer({ exchange, state, account, autoTrade }: Props) {
 
       {!loading && !error && picks.length > 0 && primePicks.length === 0 && (
         <div className="notice" data-surge-honest>
-          지금은 요건 4개 이상을 채운 코인이 없습니다 — 점수가 낮은 후보는 아래 차순위에 그대로 두었습니다.
+          지금은 바닥 반전 요건 4개 이상을 채운 코인이 없습니다 — 점수가 낮은 후보는 아래 차순위에 그대로 두었습니다.
         </div>
       )}
       {!loading && !error && picks.length === 0 && (
@@ -344,6 +344,12 @@ export function SurgeExplorer({ exchange, state, account, autoTrade }: Props) {
               </div>
             </header>
 
+            {pick.chase && (
+              <div className="surge-chase" data-chase="1">
+                🚫 고점권·추격 주의 — 140봉 상위 {pick.rangePosPct.toFixed(0)}% · 바닥 대비 +{pick.reboundPct.toFixed(1)}%
+              </div>
+            )}
+
             <p className="surge-why">{pick.headline}</p>
 
             <ul className="surge-reqs">
@@ -356,6 +362,19 @@ export function SurgeExplorer({ exchange, state, account, autoTrade }: Props) {
                 </li>
               ))}
             </ul>
+
+            <details className="surge-basis">
+              <summary>6요건 수치 근거 보기</summary>
+              <ul>
+                {pick.reqs.map((req, i) => (
+                  <li key={req.key} className={`r-${req.state}`} data-basis={req.key}>
+                    <i>{REQ_MARK[i]}</i>
+                    <b>{req.label}</b>
+                    <span>{req.detail}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
 
             <div className="surge-plan">
               <div className="surge-cell">
@@ -461,10 +480,11 @@ export function SurgeExplorer({ exchange, state, account, autoTrade }: Props) {
       <div className="feed-note">
         {EXCHANGES[exchange].universeLabel} 1시간봉 {BARS_1H}개(상위 후보는 4시간봉 {BARS_4H}개)와 실시간 티커
         {state.source === 'binance-spot'
-          ? '만으로 계산합니다 — 현물 데이터에는 펀딩비·미결제약정이 없어 ③ 숏스퀴즈는 확인 불가(부분 점수)로 둡니다. '
+          ? '만으로 계산합니다 — 현물 데이터에는 펀딩비·미결제약정이 없어 ⑤ 숏 과밀은 확인 불가(부분 점수)로 둡니다. '
           : '·펀딩비·미결제약정만으로 계산합니다. '}
-        점수는 ①변동성 응축 20 ②거래량 유입 20 ③숏스퀴즈 15 ④BTC 대비 강세 15 ⑤저항 돌파 임박 15 ⑥비과열 15
-        = {SURGE_MAX_SCORE}점이며, 이미 급등한 자리는 ⑥에서 감점합니다. 과거 패턴은 미래를 보장하지 않으며 투자 권유가 아닙니다.
+        점수는 ①바닥 구간 위치 22 ②유동성 스윕·아래꼬리 20 ③RSI 바닥 반전 20 ④투매 소화·매집 18 ⑤숏 과밀 연료 10
+        ⑥구조적 손익비 10 = {SURGE_MAX_SCORE}점이며, 이미 급등했거나 고점권인 자리는 총점에서 최대 50%를 깎아 추격을 배제합니다.
+        과거 패턴은 미래를 보장하지 않으며 투자 권유가 아닙니다.
       </div>
     </div>
   );

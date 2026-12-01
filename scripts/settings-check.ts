@@ -59,7 +59,7 @@ const base: AutoTradeConfig = normalizeConfig({
   enabled: true,
   mode: 'live',
   autoEntry: false,
-  symbols: 'all',
+  symbols: 'majors',
   intervalSec: 120,
   entryTtlMin: 240,
   riskPct: 9,
@@ -86,14 +86,14 @@ check(
 );
 check(
   '저장: 켜짐·모의/실거래·허용 종목은 유지',
-  saved.enabled === true && saved.mode === 'live' && saved.symbols === 'all' && saved.autoEntry === false,
+  saved.enabled === true && saved.mode === 'live' && saved.symbols === 'majors' && saved.autoEntry === false,
   `${saved.mode} · ${saved.symbols}`,
 );
 check('저장: 범위 밖 값은 클램프', applyGuardSave(base, { riskPct: 90 }).riskPct === 50);
 check('저장: 같은 값을 다시 저장해도 그대로(멱등)', JSON.stringify(applyGuardSave(saved, guardPatchOf(saved))) === JSON.stringify(saved));
 
 /* 5) 실제 저장 경로 시뮬레이션 — 리스크 저장 → 설정·자동매매 동기화 */
-let config = normalizeConfig({ ...DEFAULTS, symbols: 'all' });
+let config = normalizeConfig({ ...DEFAULTS, symbols: 'majors' });
 let settingsRisk: number | null = null;
 const r1 = planRiskSave(2.5);
 settingsRisk = r1.settingsRiskPct;
@@ -103,7 +103,7 @@ const r2 = planRiskSave(null);
 settingsRisk = r2.settingsRiskPct;
 config = normalizeConfig({ ...config, riskPct: r2.autoRiskPct });
 check('저장 2: 빈 값 → 설정·자동매매 1.5%', settingsRisk === 1.5 && config.riskPct === 1.5);
-check('저장 2 이후에도 허용 종목 유지', config.symbols === 'all');
+check('저장 2 이후에도 허용 종목 유지', config.symbols === 'majors');
 
 console.log('');
 console.log(`설정 저장·자동매매 연동 검증: ${pass}/${pass + fails.length} 통과`);

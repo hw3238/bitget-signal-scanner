@@ -5,8 +5,8 @@
  *  2) 진입 → 진행률 표시 → 1H/4H 실시간 탐색 → 카드 렌더
  *  3) 카드 내용 = 실데이터: 진입가 = 비트겟 티커 현재가, 24h 등락 = 티커,
  *     6요건 배지 = Pass 개수, 점수 0~100, 목표/손절/손익비 수식 일치
- *  4) 스팟 교차검증: 30봉 고점 거리·거래량 배수를 비트겟 캔들로 다시 계산해 화면값과 비교
- *  5) 필터(스퀴즈 직전·숏스퀴즈·거래량 급증) = 해당 요건 Pass 코인만
+ *  4) 스팟 교차검증: 140봉 하위 위치·거래량 배수를 비트겟 캔들로 다시 계산해 화면값과 비교
+ *  5) 필터(스윕·RSI 반전·매집·숏 과밀) = 해당 요건 Pass 코인만
  *  6) 복사 버튼 = 진입·목표·손절 텍스트, 계좌 미연결이면 원클릭 대신 안내
  *  7) 차순위 후보 · 데스크톱 · 콘솔 에러 0건 · 스크린샷(82~84)
  */
@@ -147,7 +147,7 @@ const run = async () => {
   }));
   check('메뉴 허브: 도구 15개 + 자동매매 = 16개', hub.rows.length === 15, hub.rows.join(','));
   check('메뉴 허브: 🚀 급등 탐색기 카드', hub.surgeEmoji === '🚀' && /급등 탐색기/.test(hub.surgeTitle ?? ''), `${hub.surgeEmoji} ${hub.surgeTitle}`);
-  check('메뉴 허브: 설명·도구 수 16', /6가지 급등 요건/.test(hub.surgeDesc ?? '') && hub.hero === '16' && /16가지 도구/.test(hub.heroNote ?? ''), `${hub.hero} · ${hub.heroNote}`);
+  check('메뉴 허브: 설명·도구 수 16', /바닥권 반전 6요건/.test(hub.surgeDesc ?? '') && hub.hero === '16' && /16가지 도구/.test(hub.heroNote ?? ''), `${hub.hero} · ${hub.heroNote}`);
   check('메뉴 허브 390px 오버플로 0건', !hub.overflow);
   await shot('82-menu-hub-surge');
 
@@ -228,7 +228,7 @@ const run = async () => {
       /^\d+점 · \d\/6 · [\d.]+R$/.test(view.topScore ?? ''),
     `${view.top} ${view.topScore} / ${view.cards[0]?.base} ${view.cards[0]?.score}점`,
   );
-  check('요약: 필터 4종', view.filters.map((f) => f.key).join(',') === 'all,squeeze,short,volume', view.filters.map((f) => f.text).join(' | '));
+  check('요약: 필터 5종(전체·스윕·RSI·매집·숏)', view.filters.map((f) => f.key).join(',') === 'all,sweep,divergence,absorption,short', view.filters.map((f) => f.text).join(' | '));
   check('카드 렌더', view.cards.length >= 3, `${view.cards.length}장 (상위 12장까지 표시)`);
   check('390px 오버플로 0건(결과 화면)', !view.overflow);
   await shot('83-surge-explorer');
@@ -263,6 +263,8 @@ const run = async () => {
       /진입가\|목표가 [\d.]+R\|손절가\|추천 레버리지/.test(pctCells) &&
       stop < entry &&
       entry < target &&
+      rr >= 2.5 - 0.06 &&
+      rr <= 6 + 0.06 &&
       close((target - entry) / (entry - stop), rr, rr * 0.04 + (2 * unitOf(c.cells[0]?.value) * rr) / Math.max(1e-12, entry - stop)) &&
       close((target / entry - 1) * 100, targetPct, 0.15 + pctTol) &&
       close((1 - stop / entry) * 100, Math.abs(stopPct), 0.06 + pctTol) &&
@@ -318,21 +320,22 @@ const run = async () => {
   );
   if (candles.length >= 30) {
     const rows = candles
-      .map((r) => ({ t: Number(r[0]), o: Number(r[1]), h: Number(r[2]), c: Number(r[4]), v: Number(r[5]) }))
+      .map((r) => ({ t: Number(r[0]), o: Number(r[1]), h: Number(r[2]), l: Number(r[3]), c: Number(r[4]), v: Number(r[5]) }))
       .sort((a, b) => a.t - b.t);
     const highs = rows.map((r) => r.h);
-    const hi30 = Math.max(...highs.slice(-30));
-    const dist = ((hi30 - entryShown) / entryShown) * 100;
-    const shownDist = num((first.reqs.find((r) => r.key === 'breakout')?.value ?? '').match(/([\d.]+)%/)?.[1]);
+    const hi140 = Math.max(...highs.slice(-140));
+    const lo140 = Math.min(...rows.map((r) => r.l).slice(-140).filter((v) => v > 0));
+    const posCalc = ((entryShown - lo140) / (hi140 - lo140)) * 100;
+    const shownPos = num((first.reqs.find((r) => r.key === 'bottomZone')?.value ?? '').match(/([\d.]+)%/)?.[1]);
     check(
-      `교차검증 ${base}: 30봉 고점 거리 = 캔들 재계산`,
-      close(shownDist, Math.abs(dist), 0.4),
-      `화면 ${shownDist}% vs 계산 ${dist.toFixed(2)}%`,
+      `교차검증 ${base}: 140봉 하위 위치 = 캔들 재계산`,
+      close(shownPos, posCalc, 3),
+      `화면 하위 ${shownPos}% vs 계산 ${posCalc.toFixed(1)}% (저점 ${lo140.toFixed(4)} ~ 고점 ${hi140.toFixed(4)})`,
     );
     const vols = rows.map((r) => r.v);
     const avg20 = vols.slice(-21, -1).reduce((a, b) => a + b, 0) / 20;
     const ratio = Math.max(vols.at(-1) / avg20, vols.at(-2) / avg20);
-    const shownRatio = num((first.reqs.find((r) => r.key === 'volume')?.value ?? '').match(/([\d.]+)/)?.[1]);
+    const shownRatio = num((first.reqs.find((r) => r.key === 'volumeAbsorption')?.value ?? '').match(/([\d.]+)/)?.[1]);
     check(
       `교차검증 ${base}: 거래량 배수 = 캔들 재계산`,
       close(shownRatio, ratio, Math.max(0.5, ratio * 0.35)),
@@ -344,8 +347,8 @@ const run = async () => {
 
   /* ---------- 5) 필터 ---------- */
   const filterResults = [];
-  const FILTER_REQ = { squeeze: 'squeeze', short: 'shortSqueeze', volume: 'volume' };
-  for (const key of ['squeeze', 'short', 'volume']) {
+  const FILTER_REQ = { sweep: 'liquiditySweep', divergence: 'rsiReversal', absorption: 'volumeAbsorption', short: 'shortSqueeze' };
+  for (const key of ['sweep', 'divergence', 'absorption', 'short']) {
     await page.locator(`.surge-filters button[data-filter="${key}"]`).click();
     await page.waitForTimeout(350);
     const shown = await page.evaluate(({ k, req }) => {
@@ -370,9 +373,9 @@ const run = async () => {
   check(
     '필터: 전체 개수 ≥ 각 요건 개수 · 칩 숫자 = 실제 통과 수',
     totalChip > 0 &&
-      ['squeeze', 'short', 'volume'].every((k) => chipCount(k) <= totalChip) &&
+      ['sweep', 'divergence', 'absorption', 'short'].every((k) => chipCount(k) <= totalChip) &&
       filterResults.every((f) => f.all === Math.min(12, chipCount(f.key))),
-    `전체 ${totalChip} · ${['squeeze', 'short', 'volume'].map((k) => `${k} ${chipCount(k)}(${filterResults.find((f) => f.key === k).all}장)`).join(' ')}`,
+    `전체 ${totalChip} · ${['sweep', 'divergence', 'absorption', 'short'].map((k) => `${k} ${chipCount(k)}(${filterResults.find((f) => f.key === k).all}장)`).join(' ')}`,
   );
   await page.locator('.surge-filters button[data-filter="all"]').click();
   await page.waitForTimeout(300);

@@ -52,7 +52,7 @@ export function baseOf(symbol: string): string {
 
 /**
  * 유동성 상위 코인 15개 — 스캐너가 받은 계약·티커에서 **코인만** 골라 24h 거래대금 순으로 자른다.
- * (비트겟의 주식선물·금 선물은 고래 테이프 대상이 아니다)
+ * (비트겟의 금 선물·RWA 계약은 고래 테이프 대상이 아니다)
  */
 export function pickWhaleSymbols(contracts: Contract[], tickers: Ticker[], limit = WHALE_SYMBOL_LIMIT): string[] {
   const crypto = contracts.filter(

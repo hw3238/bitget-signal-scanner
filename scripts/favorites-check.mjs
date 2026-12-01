@@ -286,7 +286,7 @@ const run = async () => {
   // ---------------- 이전 시그널 더보기 / 검색 ----------------
   await page.locator('.fav-toggle').click();
   await page.waitForTimeout(300);
-  // 코인 기본 필터 → 전체(코인+주식선물)로 넓혀 이전 시그널까지 충분히 노출
+  // 코인 기본 필터 → 전체로 넓혀 이전 시그널까지 충분히 노출
   await page.locator('.segmented[aria-label="자산 구분"] button', { hasText: '전체' }).click();
   await page.waitForTimeout(300);
   // 진행중만 → 종료 포함으로 넓혀 이전 시그널까지 노출

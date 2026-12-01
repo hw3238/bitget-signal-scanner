@@ -58,7 +58,11 @@ export const MAJOR_COINS = [
   'OPUSDT',
 ] as const;
 
-/** 스캔 우선순위 주식/ETF 선물 */
+/**
+ * 구 주식/ETF 선물 워치리스트 — **스캔 대상이 아니다**.
+ * v1.6.1에서 COTA는 코인·FX/금 시그널만 다룬다. 거래소 응답에 주식 선물 티커가 섞여 들어와도
+ * `isStockSymbol` 로 걸러내는 안전 필터로만 남긴다(시그널·자동매매·알림 어디에도 노출하지 않는다).
+ */
 export const STOCK_WATCHLIST = [
   'TSLA',
   'NVDA',
@@ -121,8 +125,9 @@ export function displayBase(symbol: string, base: string): string {
   return (base || symbol.replace(/USDT$/, '')).replace(/STOCK$/, '');
 }
 
-/** 코인 주력 3종목 + 주식선물 워치리스트 + 거래대금 상위 코인.
- *  주력 코인(비트·이더·솔)은 거래대금·목록 순서와 무관하게 항상 맨 앞에 둔다. */
+/** 코인 주력 3종목 + 거래대금 상위 코인.
+ *  주력 코인(비트·이더·솔)은 거래대금·목록 순서와 무관하게 항상 맨 앞에 둔다.
+ *  주식 선물은 스캔 대상에서 빠졌다 — 계약 목록 단계(`api/bitget.fetchContracts`)에서 제외된다. */
 export function pickUniverse(contracts: Contract[], tickers: Ticker[]): Contract[] {
   const bySymbol = new Map(contracts.map((c) => [c.symbol, c]));
   const vol = new Map(tickers.map((t) => [t.symbol, t.quoteVolume]));
@@ -137,10 +142,7 @@ export function pickUniverse(contracts: Contract[], tickers: Ticker[]): Contract
   // 1) 비트·이더·솔 최우선
   for (const symbol of PRIORITY_COINS) add(bySymbol.get(symbol));
 
-  // 2) 주식선물 워치리스트 (코인 스캐너에서 필터로 볼 수 있다)
-  for (const base of STOCK_WATCHLIST) add(bySymbol.get(`${base}USDT`));
-
-  // 3) 거래대금 상위 코인
+  // 2) 거래대금 상위 코인
   const cryptos = contracts
     .filter((c) => c.asset === 'crypto' && !seen.has(c.symbol))
     .sort((a, b) => (vol.get(b.symbol) ?? 0) - (vol.get(a.symbol) ?? 0))

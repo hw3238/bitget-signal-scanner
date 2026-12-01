@@ -59,9 +59,8 @@ const LEVERAGE_CAP_CHOICES = [0, 5, 10, 25, 50, 100] as const;
 
 /** 허용 종목 선택별 하단 설명 */
 const SYMBOL_SCOPE_HINT = {
-  crypto: '주식선물 제외 모든 비트겟 코인 선물',
+  crypto: '모든 비트겟 코인 선물',
   majors: `${MAJOR_SYMBOLS.map((s) => SYMBOL_LABEL[s] ?? s).join(' · ')} 4종만`,
-  all: '주식선물 포함 모든 비트겟 USDT-M 종목',
 } as const;
 
 /**
@@ -686,14 +685,6 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
                 data-auto-symbols="majors"
               >
                 메이저 4종
-              </button>
-              <button
-                type="button"
-                className={draft.symbols === 'all' ? 'on' : ''}
-                onClick={() => setDraft((prev) => ({ ...prev, symbols: 'all' }))}
-                data-auto-symbols="all"
-              >
-                주식선물 포함
               </button>
             </div>
             <em>{SYMBOL_SCOPE_HINT[draft.symbols] ?? SYMBOL_SCOPE_HINT.crypto}</em>

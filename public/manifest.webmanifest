@@ -1,7 +1,7 @@
 {
   "name": "COTA · 실시간 트레이딩 시그널",
   "short_name": "COTA",
-  "description": "비트겟 코인·주식선물·FX 실시간 트레이딩 시그널 스캐너",
+  "description": "비트겟·바이낸스 코인 실시간 트레이딩 시그널 스캐너",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

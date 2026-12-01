@@ -89,9 +89,10 @@ async function logicChecks() {
     '주요 코인 대상 = 주요 코인만',
   );
   check(
-    [btc, eth, sol, xrp, pepe, tsla].every((s) => n.matchesNotifyTarget(s, 'all')) &&
+    [btc, eth, sol, xrp, pepe].every((s) => n.matchesNotifyTarget(s, 'all')) &&
+      !n.matchesNotifyTarget(tsla, 'all') &&
       !n.matchesNotifyTarget(gold, 'all'),
-    '전체 종목 = 코인·주식선물 전부(FX 제외)',
+    '전체 종목 = 코인 전부(주식선물·FX 제외)',
   );
   check(
     !n.matchesNotifyTarget(signal({ state: 'win' }), 'all'),

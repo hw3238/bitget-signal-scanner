@@ -23,11 +23,13 @@ import { exchangeLeverageCap } from './profile';
 export type AutoMode = 'demo' | 'live';
 /**
  * 허용 종목 범위
- *  · 'crypto' — 주식선물·FX(금·지수)를 뺀 **모든 비트겟 코인 USDT-M 선물** (기본값)
+ *  · 'crypto' — **모든 비트겟 코인 USDT-M 선물** (기본값)
  *  · 'majors' — 메이저 4종(BTC·ETH·SOL·XRP)만
- *  · 'all'    — 주식선물까지 포함한 비트겟 USDT-M 전 종목
+ *
+ * 주식 선물은 v1.6.1에서 제거됐다. 예전 저장본의 `'all'`(주식선물 포함)은
+ * `normalizeConfig`가 `'crypto'`로 안전하게 되돌린다.
  */
-export type SymbolScope = 'crypto' | 'majors' | 'all';
+export type SymbolScope = 'crypto' | 'majors';
 
 export interface AutoTradeConfig {
   /** 자동매매 스위치 (기본 OFF) */
@@ -42,7 +44,7 @@ export interface AutoTradeConfig {
   maxPositions: number;
   /** 1일 최대 손실 한도(% of 계좌) */
   dailyLossPct: number;
-  /** 허용 종목 — 전체 코인(기본) / 메이저 4종 / 주식선물 포함 */
+  /** 허용 종목 — 전체 코인(기본) / 메이저 4종 */
   symbols: SymbolScope;
   /** 진입에 필요한 최근 승률(%) — 기본 45%. 전수 기대값 플러스 기법은 이 기준을 우회한다 */
   minWinRate: number;
@@ -140,8 +142,9 @@ export function normalizeConfig(raw: Partial<AutoTradeConfig> | null | undefined
     riskPct: num(src.riskPct, DEFAULTS.riskPct),
     maxPositions: num(src.maxPositions, DEFAULTS.maxPositions),
     dailyLossPct: num(src.dailyLossPct, DEFAULTS.dailyLossPct),
-    // 미지정·구버전 저장본은 새 기본값 'crypto'(주식선물 제외 전체 코인)로 읽는다.
-    symbols: src.symbols === 'majors' ? 'majors' : src.symbols === 'all' ? 'all' : 'crypto',
+    // 미지정·구버전 저장본은 기본값 'crypto'(전체 코인)로 읽는다.
+    // 주식선물 포함('all')이 저장돼 있던 사용자도 코인으로 되돌린다(제거된 기능).
+    symbols: src.symbols === 'majors' ? 'majors' : 'crypto',
     minWinRate: num(src.minWinRate, DEFAULTS.minWinRate),
     minRR: num(src.minRR, DEFAULTS.minRR),
     maxLeverage: num(src.maxLeverage, DEFAULTS.maxLeverage),
@@ -352,7 +355,7 @@ export function isMajorSymbol(symbol: string): boolean {
 }
 
 /**
- * 코인 USDT-M 선물인가 — 주식선물(TSLA·MSTR…)과 FX/RWA(금·은·지수·환율)를 뺀 나머지.
+ * 코인 USDT-M 선물인가 — FX/RWA(금·은·지수·환율)와 (제거된) 주식 선물을 뺀 나머지.
  * 판정은 스캐너가 계약을 분류할 때 쓰는 것과 같은 규칙(`engine/universe`)이다.
  */
 export function isCryptoSymbol(symbol: string): boolean {
@@ -364,7 +367,6 @@ export function isCryptoSymbol(symbol: string): boolean {
 /** 이 종목을 자동매매가 건드려도 되는가 — 설정 범위에 따라 */
 export function symbolAllowed(config: AutoTradeConfig, symbol: string): boolean {
   const s = (symbol ?? '').toUpperCase();
-  if (config.symbols === 'all') return true;
   if (!isCryptoSymbol(s)) return false;
   if (config.symbols === 'majors') return isMajorSymbol(s);
   return true; // 'crypto'
@@ -383,7 +385,7 @@ export interface SymbolScopeMigration {
 /**
  * 허용 종목 기본값 1회 마이그레이션.
  *  · 예전 기본값 `'majors'`(메이저 4종)가 저장된 사용자는 알트 코인 시그널이 전부 걸러져
- *    자동매매가 사실상 돌지 않았다 → 새 기본값 `'crypto'`(주식선물 제외 전체 코인)로 **한 번만** 옮긴다.
+ *    자동매매가 사실상 돌지 않았다 → 새 기본값 `'crypto'`(전체 코인)로 **한 번만** 옮긴다.
  *  · 한 번 옮긴 뒤 사용자가 직접 '메이저 4종'을 고르면 그 선택은 그대로 둔다(`alreadyMigrated`).
  */
 export function migrateSymbolScopeOnce(
@@ -525,11 +527,9 @@ export function evaluateEntry(ctx: EntryContext): EntryDecision {
   }
   if (!symbolAllowed(config, signal.symbol)) {
     const reason =
-      config.symbols === 'crypto'
-        ? `${base}는 코인 종목이 아니어서 제외합니다(주식선물 제외).`
-        : config.symbols === 'majors'
-          ? `${base}는 허용 종목(메이저 4종)이 아닙니다.`
-          : `${base}는 허용 종목이 아닙니다.`;
+      config.symbols === 'majors'
+        ? `${base}는 허용 종목(메이저 4종)이 아닙니다.`
+        : `${base}는 코인 종목이 아니어서 제외합니다.`;
     return { allowed: false, code: 'symbol', reason };
   }
   // 승률 기준 — 전수 검증 채택 신호는 표본 부족으로 승률이 낮게 표기되므로,

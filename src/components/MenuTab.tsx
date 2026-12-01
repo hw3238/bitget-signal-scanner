@@ -115,10 +115,10 @@ const GROUPS: Array<{ key: Exclude<CategoryKey, 'all'>; title: string; items: Me
         key: 'surge',
         emoji: '🚀',
         title: '급등 탐색기',
-        desc: '6가지 급등 요건 점수로 출발 직전 코인 추천',
-        tag: '6요건 · 100점',
+        desc: '진짜 바닥권 반전 6요건 점수로 바닥 매집 코인 탐지',
+        tag: '바닥 반전 · 100점',
         hot: true,
-        keywords: '급등 급등주 탐색',
+        keywords: '바닥 반전 급등 매집 다이버전스 스윕',
       },
       {
         key: 'magnet',

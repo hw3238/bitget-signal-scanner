@@ -55,7 +55,7 @@ export const EXCHANGES: Record<Exchange, ExchangeMeta> = {
     name: 'Bitget',
     koName: '비트겟',
     title: 'Bitget (비트겟)',
-    desc: '비트겟 USDT-M 선물 · 주식선물 · 24시간 자동매매',
+    desc: '비트겟 USDT-M 코인 선물 · 24시간 자동매매',
     logo: './exchanges/bitget.svg',
     tint: '#00F0FF',
     marketLine: '비트겟 USDT-M 선물',

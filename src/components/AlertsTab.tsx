@@ -43,7 +43,7 @@ import { nativeAlertStatus, sendTestPhoneAlert } from '../lib/alertBridge';
 import { AppShellAlertTest, isNativeApp, openExternalUrl } from '../lib/native';
 import { requestNotificationPermission } from '../lib/notify';
 import { APK_DOWNLOAD_URL } from '../lib/update';
-import { MAJOR_COINS, PRIORITY_COINS } from '../engine/universe';
+import { isFxSymbol, isStockSymbol, MAJOR_COINS, PRIORITY_COINS } from '../engine/universe';
 
 type Center = ReturnType<typeof useAlertCenter>;
 
@@ -121,7 +121,8 @@ export function AlertsTab({ exchange, state, center }: Props) {
       if (seen.has(sym)) return;
       if (!/USDT$/.test(sym)) return;
       const base = sym.replace(/USDT$/, '');
-      if (base.endsWith('STOCK') || /^(XAU|XAG|XPT|XPD|PAXG|XAUT|COPPER|CL|BZ|NATGAS|DXY|EURUSD|USDJPY|GBPUSD|NDX100|SP500|JP225|HSI|KR200|TMF)$/.test(base)) return;
+      // 주식 선물(v1.6.1 제거)·FX/RWA 는 지정가 알림 목록에도 넣지 않는다.
+      if (isStockSymbol(sym) || isFxSymbol(sym)) return;
       seen.add(sym);
       out.push({ symbol: sym, label: base, price, vol });
     };

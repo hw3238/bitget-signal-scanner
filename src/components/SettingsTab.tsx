@@ -721,7 +721,7 @@ export function SettingsTab({
           <div>
             <div className="setting-name">레버리지 배율</div>
             <div className="setting-desc">
-              코인·주식선물 시그널 카드와 백테스트 수익률에 반영됩니다.
+              코인 시그널 카드와 백테스트 수익률에 반영됩니다.
             </div>
           </div>
           <div className="setting-actions">

@@ -8,7 +8,7 @@ import type { AssetClass } from '../engine/types';
  *  · 없는 코인에 요청을 보내 콘솔에 404를 남기지 않고,
  *  · 같은 출처 파일이라 CORS·캔버스 오염이 없으며,
  *  · 앱(WebView)에서도 즉시 뜬다.
- * 매니페스트에 없는 코인(신규 밈코인)과 주식선물은 글자 아바타로 폴백한다.
+ * 매니페스트에 없는 코인(신규 밈코인)은 글자 아바타로 폴백한다.
  */
 const ICON_DIR = `${import.meta.env.BASE_URL}coin-icons/`;
 
@@ -31,7 +31,7 @@ export function coinIconKey(base: string): string {
   return base.replace(/\+$/, '').replace(/STOCK$/, '').trim().toUpperCase();
 }
 
-/** 종목 로고 URL. 로고가 없는 종목(주식선물·신규 코인)은 null → 글자 아바타. */
+/** 종목 로고 URL. 로고가 없는 종목(신규 코인)은 null → 글자 아바타. */
 export async function coinIconUrl(base: string, asset: AssetClass): Promise<string | null> {
   if (asset !== 'crypto') return null;
   const key = coinIconKey(base);

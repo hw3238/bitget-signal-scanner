@@ -69,12 +69,11 @@ async function getJson<T>(path: string, attempt = 0): Promise<T> {
   return body.data;
 }
 
-export function classifyContract(symbol: string, isRwa: boolean): AssetClass {
+export function classifyContract(symbol: string, _isRwa: boolean): AssetClass {
   // 금·은·원유·지수·FX 같은 RWA는 코인 스캐너에서 쓰지 않는다(fetchContracts에서 제외).
   if (isFxSymbol(symbol)) return 'fx';
-  if (!isRwa) return 'crypto';
-  if (isStockSymbol(symbol)) return 'stock';
-  return 'stock';
+  // 주식 선물(v1.6.1에서 제거)도 계약 목록 단계에서 빠지므로 여기까지 오지 않는다.
+  return 'crypto';
 }
 
 export async function fetchContracts(): Promise<Contract[]> {
@@ -85,6 +84,10 @@ export async function fetchContracts(): Promise<Contract[]> {
     .filter((c) => c.symbolStatus === 'normal')
     // FX·금·원자재·지수 계약은 코인 스캐너 대상이 아니므로 목록에서 뺀다.
     .filter((c) => !isFxSymbol(String(c.symbol)))
+    // 주식 선물(RWA)은 v1.6.1에서 전면 제거 — 시그널·탐색·자동매매 어디에도 넣지 않는다.
+    .filter((c) => c.isRwa !== 'YES')
+    // 안전 필터: 응답이 isRwa 를 빠뜨려도 알려진 주식 티커는 걸러낸다.
+    .filter((c) => !isStockSymbol(String(c.symbol)))
     .map((c) => {
       const symbol = String(c.symbol);
       const isRwa = c.isRwa === 'YES';
@@ -119,16 +122,19 @@ export async function fetchTickers(): Promise<Ticker[]> {
   const raw = await getJson<Array<Record<string, string>>>(
     `/api/v2/mix/market/tickers?productType=${PRODUCT}`,
   );
-  return raw.map((t) => ({
-    symbol: t.symbol,
-    last: Number(t.lastPr),
-    change24h: Number(t.change24h) * 100,
-    quoteVolume: Number(t.usdtVolume ?? t.quoteVolume),
-    fundingRate: Number(t.fundingRate ?? 0) * 100,
-    high24h: Number(t.high24h),
-    low24h: Number(t.low24h),
-    openInterestBase: Number(t.holdingAmount ?? 0) || undefined,
-  }));
+  return raw
+    // 주식 선물 티커가 섞여 와도 시장·알림·탐색 목록에 코인으로 표시되지 않게 뺀다.
+    .filter((t) => !isStockSymbol(String(t.symbol)))
+    .map((t) => ({
+      symbol: t.symbol,
+      last: Number(t.lastPr),
+      change24h: Number(t.change24h) * 100,
+      quoteVolume: Number(t.usdtVolume ?? t.quoteVolume),
+      fundingRate: Number(t.fundingRate ?? 0) * 100,
+      high24h: Number(t.high24h),
+      low24h: Number(t.low24h),
+      openInterestBase: Number(t.holdingAmount ?? 0) || undefined,
+    }));
 }
 
 export async function fetchCandles(symbol: string, tf: TF, limit = 200): Promise<Candle[]> {

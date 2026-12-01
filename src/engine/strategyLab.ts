@@ -83,7 +83,7 @@ function dayLevels(candles: Candle[], tf: TF): DayLevels {
       pdl[i] = prev.lo;
       continue;
     }
-    // 주식선물처럼 전일 봉이 비는 시장은 직전 하루치 봉 고저로 대체한다.
+    // 전일 봉이 비는 시장(거래 공백)은 직전 하루치 봉 고저로 대체한다.
     if (i >= barsPerDay) {
       const { hi, lo } = rangeOf(candles, i - barsPerDay, i - 1);
       pdh[i] = hi;
