@@ -90,14 +90,18 @@ import {
   isTpSlError,
 } from '../src/lib/bitgetErrors';
 import {
+  EARLY_EXIT_MOMENTUM_MIN_R,
+  EARLY_EXIT_TRAIL_MIN_PEAK_R,
   EARLY_STOP_COOLDOWN_MS,
   EARLY_STOP_MIN_AGE_MS,
   EARLY_STOP_SIGNAL_MAX_AGE_MS,
   earlyExitLogText,
   emaLast,
   evaluateEarlyExit,
+  rsiSeries,
   rMultiple,
   type EarlyExitCandle,
+  type EarlyExitInput,
 } from '../src/lib/earlyStop';
 import { bitgetPrehash, bitgetSign, demoHeader, hmacSha256Base64, maskKey } from '../src/lib/bitgetSign';
 import {
@@ -1054,8 +1058,17 @@ check(
   evaluateEarlyExit({ ...esBase, oppositeSignalAt: esOpen - 60_000 }).code !== 'opposite-signal',
 );
 check(
-  '조기 손절: 이미 +0.3R 이상 이익이면 반대 시그널로 자르지 않는다',
-  !evaluateEarlyExit({ ...esBase, price: 100.6, oppositeSignalAt: esNow - 3 * 60_000 }).exit,
+  '조기 청산: 진입 뒤 반대 시그널이면 +0.44R 수익 중에도 수익을 확정한다 (v1.6.2)',
+  (() => {
+    const d = evaluateEarlyExit({ ...esBase, price: 100.6, oppositeSignalAt: esNow - 3 * 60_000 });
+    return d.exit && d.code === 'opposite-signal' && /수익 중 반대 방향 시그널/.test(d.reason);
+  })(),
+  evaluateEarlyExit({ ...esBase, price: 100.6, oppositeSignalAt: esNow - 3 * 60_000 }).reason,
+);
+check(
+  '조기 청산: 손실 구간 반대 시그널은 기존 문구 그대로',
+  evaluateEarlyExit({ ...esBase, oppositeSignalAt: esNow - 3 * 60_000 }).reason === '반대 방향 시그널 감지',
+  evaluateEarlyExit({ ...esBase, oppositeSignalAt: esNow - 3 * 60_000 }).reason,
 );
 const struct = evaluateEarlyExit(esBase);
 check('조기 손절: 장대 음봉이 진입가·EMA9 이탈 → 구조 붕괴 청산', struct.exit && struct.code === 'structure-break', struct.reason);
@@ -1093,6 +1106,155 @@ check('조기 손절: 보호 구간 2분 · 쿨다운 5분', EARLY_STOP_MIN_AGE_
 check('조기 손절: 반대 시그널 인정 6시간', EARLY_STOP_SIGNAL_MAX_AGE_MS === 6 * 3_600_000);
 const esLog = earlyExitLogText({ demo: true, base: 'BTC', side: 'long', qty: '0.025', reason: '반대 방향 시그널 감지', currentR: -0.42, entry: 61000 });
 check('조기 손절: 로그에 🛡 조기 손절·사유·R', /🛡 조기 손절/.test(esLog) && /반대 방향 시그널 감지/.test(esLog) && /-0\.42R/.test(esLog), esLog);
+
+/* ------------------------------------------------------------------ *
+ * 12-b) v1.6.2 — 수익 중 모멘텀 반전 익절 · 수익 트레일링
+ * ------------------------------------------------------------------ */
+const momFlat = (i: number): EarlyExitCandle => ({ ts: esNow - (16 - i) * 900_000, open: 100.6, high: 100.7, low: 100.55, close: 100.65 });
+/** 평범한 15봉 + 강한 음봉 마감(몸통 0.8 vs 평균 0.05) — EMA9 아래로 이탈 */
+const momCandles = [
+  ...Array.from({ length: 15 }, (_, i) => momFlat(i)),
+  { ts: esNow - 900_000, open: 100.8, high: 100.85, low: 99.95, close: 100.0 },
+];
+const momBase: EarlyExitInput = {
+  enabled: true,
+  side: 'long' as const,
+  entry: 98,
+  stop: 96,
+  price: 100.5,
+  openedAt: esOpen,
+  now: esNow,
+  peakR: 0,
+  oppositeSignalAt: 0,
+  candles: momCandles,
+};
+const mom = evaluateEarlyExit(momBase);
+check('모멘텀 반전: +1.25R 수익 중 강한 음봉이 EMA9 이탈 → 익절 청산', mom.exit && mom.code === 'momentum-reversal', mom.reason);
+check('모멘텀 반전: 사유에 모멘텀 꺾임 문구', /모멘텀 꺾임/.test(mom.reason) && /EMA9/.test(mom.reason), mom.reason);
+check(
+  '모멘텀 반전: +0.35R 미만이면 강한 반전봉도 자르지 않는다',
+  !evaluateEarlyExit({ ...momBase, price: 98.4 }).exit,
+  evaluateEarlyExit({ ...momBase, price: 98.4 }).reason,
+);
+check(
+  '모멘텀 반전: 평범한 몸통의 음봉은 휩쏘로 무시',
+  !evaluateEarlyExit({
+    ...momBase,
+    candles: [...Array.from({ length: 15 }, (_, i) => momFlat(i)), { ts: esNow - 900_000, open: 100.65, high: 100.7, low: 100.55, close: 100.6 }],
+  }).exit,
+  '작은 음봉(몸통 0.05)',
+);
+
+/** closes → 캔들(시가 = 직전 종가) — 마지막 봉의 방향·몸통이 실제 변화량과 같다 */
+const barsFromCloses = (closes: number[]): EarlyExitCandle[] =>
+  closes.map((close, i) => {
+    const prev = i === 0 ? close : closes[i - 1];
+    return {
+      ts: esNow - (closes.length - i) * 900_000,
+      open: prev,
+      high: Math.max(prev, close) + 0.05,
+      low: Math.min(prev, close) - 0.05,
+      close,
+    };
+  });
+/** 상승 19봉(작은 되돌림 섞음) → RSI(14) 94 → 마지막 음봉 0.3 급락 */
+const risePattern = [0.5, 0.45, 0.5, -0.15, 0.5, 0.45, 0.5, -0.2, 0.5, 0.45, 0.5, -0.15, 0.5, 0.45, 0.5, 0.45, 0.5, 0.45, 0.5];
+const risingCloses = (() => {
+  const out = [98];
+  let p = 98;
+  for (const d of risePattern) {
+    p += d;
+    out.push(p);
+  }
+  return out;
+})();
+const rsiHotCloses = [...risingCloses, risingCloses[risingCloses.length - 1] - 0.3];
+const rsiHotBars = barsFromCloses(rsiHotCloses);
+const rsiHotLast = rsiHotCloses[rsiHotCloses.length - 1];
+const rsiHotSeries = rsiSeries(rsiHotCloses);
+check(
+  'RSI(14): 상승 뒤 급락 봉에서 직전 68 이상 · 2 이상 하락',
+  rsiHotSeries[rsiHotSeries.length - 2] >= 68 && rsiHotSeries[rsiHotSeries.length - 1] <= rsiHotSeries[rsiHotSeries.length - 2] - 2,
+  `${rsiHotSeries[rsiHotSeries.length - 2].toFixed(1)} → ${rsiHotSeries[rsiHotSeries.length - 1].toFixed(1)}`,
+);
+const rsiMom = evaluateEarlyExit({
+  ...momBase,
+  entry: 98,
+  stop: 96,
+  price: rsiHotLast,
+  candles: rsiHotBars,
+});
+check('모멘텀 반전: RSI 과열(68↑) 뒤 음봉·RSI 하락 → 익절 청산', rsiMom.exit && rsiMom.code === 'momentum-reversal', rsiMom.reason);
+check('모멘텀 반전: RSI 사유에 과열 문구', /RSI/.test(rsiMom.reason) && /과열/.test(rsiMom.reason), rsiMom.reason);
+check(
+  '모멘텀 반전: RSI 과열이어도 아직 양봉이면 들고 간다',
+  !evaluateEarlyExit({ ...momBase, entry: 98, stop: 96, price: rsiHotLast + 0.3, candles: barsFromCloses([...risingCloses, risingCloses[risingCloses.length - 1] + 0.3]) }).exit,
+  '마지막 봉 양봉',
+);
+
+/** 하락 19봉 → RSI(14) 5.7 → 마지막 양봉 0.3 반등(숏 반대) */
+const fallingCloses = (() => {
+  const out = [106];
+  let p = 106;
+  for (const d of risePattern) {
+    p -= d;
+    out.push(p);
+  }
+  return out;
+})();
+const rsiColdCloses = [...fallingCloses, fallingCloses[fallingCloses.length - 1] + 0.3];
+const rsiColdLast = rsiColdCloses[rsiColdCloses.length - 1];
+const rsiColdSeries = rsiSeries(rsiColdCloses);
+check(
+  'RSI(14): 하락 뒤 반등 봉에서 직전 32 이하 · 2 이상 상승',
+  rsiColdSeries[rsiColdSeries.length - 2] <= 32 && rsiColdSeries[rsiColdSeries.length - 1] >= rsiColdSeries[rsiColdSeries.length - 2] + 2,
+  `${rsiColdSeries[rsiColdSeries.length - 2].toFixed(1)} → ${rsiColdSeries[rsiColdSeries.length - 1].toFixed(1)}`,
+);
+const rsiMomShort = evaluateEarlyExit({
+  ...momBase,
+  side: 'short',
+  entry: 104,
+  stop: 106,
+  price: rsiColdLast,
+  candles: barsFromCloses(rsiColdCloses),
+});
+check('모멘텀 반전: 숏도 RSI 과매수(32↓) 뒤 양봉·RSI 상승 → 익절 청산', rsiMomShort.exit && rsiMomShort.code === 'momentum-reversal', rsiMomShort.reason);
+check('모멘텀 반전: 숏 사유에 과매수 문구', /과매수/.test(rsiMomShort.reason), rsiMomShort.reason);
+check('RSI(14): 값이 모자란 구간은 NaN · 계산 값은 0~100', Number.isNaN(rsiSeries([1, 2, 3], 14)[0]) && rsiSeries(rsiHotCloses).every((v, i) => (i < 14 ? Number.isNaN(v) : v >= 0 && v <= 100)));
+
+const trailCandles = (last: 'against' | 'with'): EarlyExitCandle[] => [
+  ...Array.from({ length: 11 }, (_, i) => ({ ts: esNow - (12 - i) * 900_000, open: 101.85, high: 101.95, low: 101.8, close: 101.9 })),
+  last === 'against'
+    ? { ts: esNow - 900_000, open: 102.0, high: 102.05, low: 101.7, close: 101.75 }
+    : { ts: esNow - 900_000, open: 101.75, high: 102.05, low: 101.7, close: 102.0 },
+];
+const trailBase = {
+  ...momBase,
+  entry: 100,
+  stop: 98,
+  price: 101.8,
+  peakR: 2,
+  candles: trailCandles('against'),
+};
+const trail = evaluateEarlyExit(trailBase);
+check('수익 트레일링: 최대 +2.00R → +0.90R 되돌림 + 반대 마감 → 익절 청산', trail.exit && trail.code === 'profit-trailing', trail.reason);
+check('수익 트레일링: 사유에 최대 R·현재 R', /최대 \+2\.00R/.test(trail.reason) && /\+0\.90R/.test(trail.reason), trail.reason);
+check(
+  '수익 트레일링: 마지막 봉이 같은 방향 마감이면 들고 간다',
+  !evaluateEarlyExit({ ...trailBase, candles: trailCandles('with') }).exit,
+  evaluateEarlyExit({ ...trailBase, candles: trailCandles('with') }).reason,
+);
+check('수익 트레일링: 최대 R 이 1.2 미만이면 트레일링하지 않는다', !evaluateEarlyExit({ ...trailBase, peakR: 1.0 }).exit);
+check('수익 트레일링: 되돌림이 고점 40% 미만이면 들고 간다', !evaluateEarlyExit({ ...trailBase, price: 103, peakR: 2 }).exit);
+check('수익 트레일링: 수익이 이미 0 이하면 트레일링 대신 본절 보호', evaluateEarlyExit({ ...trailBase, price: 100.04 }).code === 'breakeven');
+check(
+  'v1.6.2 상수: 모멘텀 최소 0.35R · 트레일링 최소 고점 1.2R',
+  EARLY_EXIT_MOMENTUM_MIN_R === 0.35 && EARLY_EXIT_TRAIL_MIN_PEAK_R === 1.2,
+  `${EARLY_EXIT_MOMENTUM_MIN_R} / ${EARLY_EXIT_TRAIL_MIN_PEAK_R}`,
+);
+const profitLog = earlyExitLogText({ demo: false, base: 'ETH', side: 'long', qty: '1.5', reason: mom.reason, currentR: 0.62, entry: 3100 });
+check('v1.6.2 로그: 수익 구간은 🛡 조기 익절 · +R 표기', /🛡 조기 익절/.test(profitLog) && /\+0\.62R/.test(profitLog), profitLog);
+check('v1.6.2 로그: 손실 구간은 그대로 🛡 조기 손절', /🛡 조기 손절/.test(esLog) && !/조기 익절/.test(esLog));
 
 /* ------------------------------------------------------------------ *
  * 13) v1.5.5 — 계좌 잔고 기준 주문(가용 잔고 캡) · 한글 오류 안내 · 자동 보정 기록

@@ -1,7 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "1.6.1",
+  "versionCode": 17,
+  "versionName": "1.6.2",
   "apk": "https://github.com/hw3238/bitget-signal-scanner/releases/latest/download/bitget-crt-scanner.apk",
   "web": "https://hw3238.github.io/bitget-signal-scanner/",
-  "notes": "주식 선물 시그널 제거 · 급등 탐색기 바닥 반전 6요건 재설계"
+  "notes": "수익 중 모멘텀 반전 익절 · 고점 대비 수익 트레일링 청산"
 }

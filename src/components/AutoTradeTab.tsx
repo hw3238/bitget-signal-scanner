@@ -48,7 +48,7 @@ const LEVEL_LABEL: Record<string, string> = {
   fill: '체결',
   reject: '거부',
   block: '차단',
-  exit: '조기 손절',
+  exit: '조기 청산',
   partial: '반익절',
   info: '안내',
   error: '오류',
@@ -711,7 +711,7 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
             </div>
             <em>
               {draft.earlyStop
-                ? 'SL 전 반대 시그널·추세 붕괴가 확인되면 선제 청산 · 진입 2분은 보호'
+                ? 'SL 전 반대 시그널·추세 붕괴 조기 손절 + 수익 중 모멘텀 반전 익절·고점 대비 트레일링 청산까지 함께 보호 · 진입 2분은 보호'
                 : '손절가는 거래소에 맡기고 SL에서만 청산합니다'}
             </em>
           </div>

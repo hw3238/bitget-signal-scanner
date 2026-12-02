@@ -57,6 +57,11 @@ public class AutoTradeService extends Service {
     private static final double MIN_STOP_DISTANCE = 0.001;
     /** 목표가까지 0.1% 미만이면 진입하지 않는다(거래소 25585/25587 TP 방향 오류 방지) */
     private static final double MIN_TARGET_GAP = 0.001;
+    /**
+     * 조기 청산 판단용 15분 마감 캔들 수 — 모멘텀 반전·트레일링은 RSI(14)의 직전 두 값을 봐야 하므로
+     * 최소 16봉이 필요하다. 여유를 두고 40봉을 받아 EMA9·RSI·평균 몸통을 모두 채운다(v1.6.2).
+     */
+    private static final int EARLY_EXIT_CANDLES = 40;
 
     private HandlerThread workerThread;
     private Handler worker;
@@ -447,12 +452,13 @@ public class AutoTradeService extends Service {
     }
 
     /* ------------------------------------------------------------------ *
-     * 🛡 조기 손절 (v1.5.4)
+     * 🛡 조기 청산 (v1.5.4 손절 · v1.6.2 수익 중 모멘텀 익절·트레일링)
      * ------------------------------------------------------------------ */
 
     /**
      * 보유 포지션을 훑어 SL 전에 청산할 근거가 있는지 본다.
-     *  · 반대 시그널(웹이 넘긴 진행 중 시그널 중 포지션 진입 뒤 것) · 마감 캔들 구조 붕괴 · 본절 보호
+     *  · 반대 시그널(웹이 넘긴 진행 중 시그널 중 포지션 진입 뒤 것 — 손실·수익 모두)
+     *  · 마감 캔들 구조 붕괴 · 본절 보호 · 수익 중 모멘텀 반전 · 고점 대비 트레일링
      *  · 청산한 포지션의 "SYMBOL|side" 집합을 돌려준다 — 같은 주기 중복 진입·포지션 수 계산에 쓴다.
      */
     private java.util.Set<String> checkEarlyExit(
@@ -507,7 +513,8 @@ public class AutoTradeService extends Service {
 
             double[][] candles = new double[0][];
             try {
-                candles = BitgetApi.candlesClosed(symbol, "15m", 40, 900_000L);
+                // 40봉(≥ MIN_CANDLES 16) — 부족하면 EarlyStopRule 이 모멘텀·트레일링을 건너뛴다.
+                candles = BitgetApi.candlesClosed(symbol, "15m", EARLY_EXIT_CANDLES, 900_000L);
             } catch (Exception ignored) {
                 /* 캔들을 못 읽으면 반대 시그널·본절 보호만으로 판단한다 */
             }
@@ -527,17 +534,21 @@ public class AutoTradeService extends Service {
                 BitgetApi.closePosition(keys, symbol, holdSide, size, posMode, null, oid);
                 lastExitAt.put(key, now);
                 closed.add(key);
+                // 수익 구간이면 '조기 익절', 손실 구간이면 '조기 손절' — 로그·푸시에서 한눈에 구분(v1.6.2)
+                String tag = decision.currentR > 0 ? "🛡 조기 익절" : "🛡 조기 손절";
+                String rText = String.format(Locale.US, "%s%.2fR", decision.currentR > 0 ? "+" : "", decision.currentR);
                 String text = String.format(Locale.US,
-                        "🛡 조기 손절 %s %s %s %s @ %s — %s · %.2fR",
+                        "%s %s %s %s %s @ %s — %s · %s",
+                        tag,
                         AutoTradeStore.isDemo(this) ? "[모의]" : "[실거래]",
                         base,
                         longSide ? "롱" : "숏",
                         size,
                         trim(entry),
                         decision.reason,
-                        decision.currentR);
+                        rText);
                 AutoTradeStore.addLog(this, "exit", text);
-                notifySignal("🛡 조기 손절", text);
+                notifySignal(tag, text);
             } catch (Exception e) {
                 // 실패해도 5분은 조용히 — 같은 오류로 매 주기 폭주하지 않게.
                 lastExitAt.put(key, now);

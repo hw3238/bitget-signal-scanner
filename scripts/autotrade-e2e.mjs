@@ -605,6 +605,11 @@ const storedConfig = (page) => page.evaluate(() => JSON.parse(localStorage.getIt
   check(await page.locator('[data-auto-earlystop="on"].on').count() === 1, '조기 손절 보호 기본값 = 켜기');
   const earlyText = await page.textContent('[data-auto-guards]');
   check(/SL 전 반대 시그널·추세 붕괴/.test(earlyText ?? ''), '안전장치 카드에 조기 손절 설명', (earlyText ?? '').slice(0, 100));
+  check(
+    /수익 중 모멘텀 반전 익절/.test(earlyText ?? '') && /트레일링/.test(earlyText ?? ''),
+    'v1.6.2 안내 — 수익 중 모멘텀 반전 익절·수익 트레일링까지 보호한다고 표시',
+    (earlyText ?? '').slice(0, 160),
+  );
   await page.locator('[data-auto-earlystop="off"]').click();
   await page.waitForTimeout(300);
   await saveGuards(page);
@@ -649,6 +654,23 @@ const storedConfig = (page) => page.evaluate(() => JSON.parse(localStorage.getIt
   check(await page.locator('.auto-log.exit').count() >= 1, '조기 손절 로그가 전용 배지로 표시');
   check(/조기 손절/.test(await text(page, '[data-auto-logs]')), '조기 손절 사유가 로그에 남는다');
   check(/반대 방향 시그널 감지/.test(await text(page, '[data-auto-logs]')), '조기 손절 사유 문구 표시');
+  // v1.6.2 — 수익 중 정리는 '조기 익절' 로그로 구분된다
+  await page.evaluate(() =>
+    window.__emitAuto({
+      nativeLog: [
+        { at: Date.now(), level: 'exit', text: '🛡 조기 익절 [실거래] ETH 롱 1.5 @ 3100 — 모멘텀 꺾임 — 강한 음봉이 EMA9을 이탈 · +0.62R' },
+        ...(window.__auto.nativeLog ?? []),
+      ],
+    }),
+  );
+  await page.waitForTimeout(500);
+  check(/🛡 조기 익절/.test(await text(page, '[data-auto-logs]')), 'v1.6.2 수익 정리 로그는 🛡 조기 익절로 표시');
+  check(/모멘텀 꺾임/.test(await text(page, '[data-auto-logs]')), 'v1.6.2 모멘텀 꺾임 사유가 로그에 남는다');
+  check(
+    (await page.locator('.auto-log.exit .auto-log-level').first().textContent().catch(() => '')) === '조기 청산',
+    '조기 청산 로그 배지 라벨',
+    String(await page.locator('.auto-log.exit .auto-log-level').first().textContent().catch(() => '')),
+  );
   // v1.5.3 — `0건 진입` 오해 방지: 오늘 실제 체결 수 + 감시 건수
   const fillBadge = await text(page, '[data-auto-fillcount]');
   check(/오늘 체결 1건/.test(fillBadge) && /감시 \d+건/.test(fillBadge), '로그 배지 = 오늘 체결 수 · 감시 건수', fillBadge);
