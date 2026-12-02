@@ -38,7 +38,7 @@ final class EarlyStopRule {
     static final double TRAIL_MIN_PEAK_R = 1.2;
     static final double TRAIL_MIN_GIVEBACK_R = 0.5;
     static final double TRAIL_GIVEBACK_RATIO = 0.4;
-    /** RSI(14) 과열/과매수·반전 폭 */
+    /** RSI(14) 과열/과매도·반전 폭 */
     static final int RSI_PERIOD = 14;
     static final double RSI_HOT = 68;
     static final double RSI_COLD = 32;
@@ -254,7 +254,7 @@ final class EarlyStopRule {
                     }
                     if (!longSide && rsiPrev <= RSI_COLD && lastAgainst && rsiNow >= rsiPrev + RSI_TURN_DELTA) {
                         return new Decision(true, "momentum-reversal",
-                                String.format(Locale.US, "모멘텀 꺾임 — RSI %.0f 과매수 뒤 양봉 마감 · RSI 상승", rsiPrev), r);
+                                String.format(Locale.US, "모멘텀 꺾임 — RSI %.0f 과매도 뒤 양봉 마감 · RSI 상승", rsiPrev), r);
                     }
                 }
             }

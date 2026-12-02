@@ -152,7 +152,7 @@ public final class EarlyStopRuleTest {
                 barsFromCloses(coldCloses), false);
         check("모멘텀 반전: 숏은 RSI 과매수 뒤 양봉·RSI 상승 → 익절", rsiCold.exit && "momentum-reversal".equals(rsiCold.code),
                 rsiCold.code + " " + rsiCold.reason);
-        check("모멘텀 반전: 숏 RSI 사유에 과매수", contains(rsiCold.reason, "과매수"), rsiCold.reason);
+        check("모멘텀 반전: 숏 RSI 사유에 과매도", contains(rsiCold.reason, "과매도"), rsiCold.reason);
 
         /* 4) 수익 트레일링 */
         double[][] upBars = append(flat(11, 101.85, 101.9), 102.0, 101.75);

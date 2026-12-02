@@ -1219,7 +1219,7 @@ const rsiMomShort = evaluateEarlyExit({
   candles: barsFromCloses(rsiColdCloses),
 });
 check('모멘텀 반전: 숏도 RSI 과매수(32↓) 뒤 양봉·RSI 상승 → 익절 청산', rsiMomShort.exit && rsiMomShort.code === 'momentum-reversal', rsiMomShort.reason);
-check('모멘텀 반전: 숏 사유에 과매수 문구', /과매수/.test(rsiMomShort.reason), rsiMomShort.reason);
+check('모멘텀 반전: 숏 사유에 과매도 문구', /과매도/.test(rsiMomShort.reason), rsiMomShort.reason);
 check('RSI(14): 값이 모자란 구간은 NaN · 계산 값은 0~100', Number.isNaN(rsiSeries([1, 2, 3], 14)[0]) && rsiSeries(rsiHotCloses).every((v, i) => (i < 14 ? Number.isNaN(v) : v >= 0 && v <= 100)));
 
 const trailCandles = (last: 'against' | 'with'): EarlyExitCandle[] => [

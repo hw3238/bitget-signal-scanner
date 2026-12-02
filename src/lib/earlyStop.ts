@@ -11,7 +11,7 @@
  *     단기 EMA(9)와 진입가를 함께 이탈(추세 훼손)
  *   · 본절 보호 — +0.8R 이상 갔던 포지션이 본절 부근까지 되돌아옴
  *   · 모멘텀 꺾임 익절(v1.6.2) — +0.35R 이상 수익 중, 마감 캔들이 강한 반전봉으로 EMA9을 이탈하거나
- *     RSI(14) 과열·과매수에서 반대로 돌아서면 수익을 확정
+ *     RSI(14) 과열·과매도에서 반대로 돌아서면 수익을 확정
  *   · 수익 트레일링(v1.6.2) — +1.2R 이상 갔던 포지션이 고점 대비 40%(최소 0.5R)를 되돌리고
  *     반대 방향으로 마감하면 남은 수익을 지키고 청산
  *
@@ -97,7 +97,7 @@ export const EARLY_EXIT_TRAIL_MIN_PEAK_R = 1.2;
 export const EARLY_EXIT_TRAIL_MIN_GIVEBACK_R = 0.5;
 /** 트레일링 되돌림 비율 — 고점의 40% */
 export const EARLY_EXIT_TRAIL_GIVEBACK_RATIO = 0.4;
-/** RSI 기간·과열/과매수 기준·반전 폭 */
+/** RSI 기간·과열/과매도 기준·반전 폭 */
 export const RSI_PERIOD = 14;
 export const RSI_HOT = 68;
 export const RSI_COLD = 32;
@@ -277,7 +277,7 @@ export function evaluateEarlyExit(input: EarlyExitInput): EarlyExitDecision {
           return {
             exit: true,
             code: 'momentum-reversal',
-            reason: `모멘텀 꺾임 — RSI ${rsiPrev.toFixed(0)} 과매수 뒤 양봉 마감 · RSI 상승`,
+            reason: `모멘텀 꺾임 — RSI ${rsiPrev.toFixed(0)} 과매도 뒤 양봉 마감 · RSI 상승`,
             currentR,
           };
         }

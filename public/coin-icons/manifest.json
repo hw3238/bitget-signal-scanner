@@ -1,9 +1,9 @@
 {
- "generatedAt": "2026-12-01T02:29:47.107Z",
- "count": 228,
+ "generatedAt": "2026-12-02T09:37:54.062Z",
+ "count": 233,
  "sources": {
-  "okx": 1,
-  "binance": 0,
+  "okx": 4,
+  "binance": 1,
   "coincap": 0
  },
  "icons": {
@@ -35,6 +35,7 @@
   "BABY": "BABY.png",
   "BANK": "BANK.png",
   "BARD": "BARD.png",
+  "BASED": "BASED.png",
   "BAT": "BAT.png",
   "BCH": "BCH.png",
   "BEAM": "BEAM.png",
@@ -57,6 +58,7 @@
   "CFG": "CFG.png",
   "CFX": "CFX.png",
   "CHIP": "CHIP.png",
+  "COAI": "COAI.png",
   "COOKIE": "COOKIE.png",
   "CRV": "CRV.png",
   "CVC": "CVC.png",
@@ -139,6 +141,7 @@
   "MYX": "MYX.png",
   "NEAR": "NEAR.png",
   "NIGHT": "NIGHT.png",
+  "NIL": "NIL.png",
   "O": "O.png",
   "ONDO": "ONDO.png",
   "ONE": "ONE.png",
@@ -198,6 +201,8 @@
   "STRK": "STRK.png",
   "STX": "STX.png",
   "SUI": "SUI.png",
+  "SUSHI": "SUSHI.png",
+  "SXT": "SXT.png",
   "SYN": "SYN.png",
   "T": "T.png",
   "TAO": "TAO.png",
