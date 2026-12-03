@@ -12015,47 +12015,6 @@ textarea {
   font-weight: 900;
 }
 
-/* ------------------------------------------------------------------ *
- * 주식 선물 시그널 (v1.6.3) — 카드 배지·시황 보드
- * ------------------------------------------------------------------ */
-.stock-only-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-radius: 8px;
-  padding: 6px 10px;
-}
-
-.stock-board .mv-list li {
-  gap: 8px;
-}
-
-.stock-signal-badge {
-  font-size: 10px;
-  font-weight: 700;
-  border-radius: 6px;
-  padding: 2px 6px;
-  white-space: nowrap;
-}
-
-.stock-signal-badge.long {
-  background: var(--up-soft, rgba(34, 197, 94, 0.14));
-  color: var(--up, #16a34a);
-}
-
-.stock-signal-badge.short {
-  background: var(--down-soft, rgba(239, 68, 68, 0.14));
-  color: var(--down, #dc2626);
-}
-
-.stock-engine .strat-desc {
-  color: var(--ink-2);
-}
-
 /* =========================================================
    🤖 자동매매 감시 시그널 — 스캐너 무조건 노출 (v1.6.4)
    ========================================================= */

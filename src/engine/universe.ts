@@ -1,6 +1,6 @@
 import type { Contract, Ticker } from './types';
 
-/** 금·은·원유·지수·FX 같은 RWA 계약 base — 주식 선물과 구분해 코인 시그널에서 제외한다. */
+/** 금·은·원유·지수·FX 같은 RWA 계약 base — 코인 스캐너에서는 제외한다. */
 export const FX_BASES = new Set([
   'XAU',
   'XAG',
@@ -59,68 +59,56 @@ export const MAJOR_COINS = [
 ] as const;
 
 /**
- * 주식/ETF 선물 워치리스트 — 비트겟 USDT-M 에 실제 상장된 종목 중
- * 거래대금·호가가 두터운 미국 대형주·ETF 만 남긴다.
- * (주식 선물은 `asset: 'stock'` 으로 분류돼 코인 유니버스·코인 알림과 분리된다)
+ * 구 주식/ETF 선물 워치리스트 — **스캔 대상이 아니다**.
+ * v1.6.1에서 COTA는 코인·FX/금 시그널만 다룬다. 거래소 응답에 주식 선물 티커가 섞여 들어와도
+ * `isStockSymbol` 로 걸러내는 안전 필터로만 남긴다(시그널·자동매매·알림 어디에도 노출하지 않는다).
  */
 export const STOCK_WATCHLIST = [
-  'NVDA',
   'TSLA',
-  'AAPL',
-  'MSFT',
-  'AMZN',
-  'META',
-  'GOOGL',
-  'AMD',
+  'NVDA',
   'MSTR',
   'COIN',
+  'AAPL',
+  'AMD',
+  'META',
+  'MSFT',
+  'GOOGL',
+  'AMZN',
   'PLTR',
-  'MU',
-  'AVGO',
-  'NFLX',
-  'ORCL',
-  'INTC',
-  'QCOM',
-  'TSM',
-  'SMCI',
-  'ARM',
+  'HOOD',
+  'SOXL',
+  'TQQQ',
   'QQQ',
   'SPY',
-  'SOXL',
-  'SOXS',
-  'TQQQ',
-  'SQQQ',
-  'BABA',
-  'HOOD',
+  'MU',
+  'AVGO',
+  'SMCI',
+  'NFLX',
   'UBER',
-  'APP',
-  'RDDT',
-  'DKNG',
+  'IONQ',
+  'BABA',
+  'SQQQ',
+  'SOXS',
   'MARA',
+  'QCOM',
+  'INTC',
+  'ARM',
+  'TSM',
+  'ORCL',
+  'WDC',
+  'CRWV',
+  'NBIS',
+  'OKLO',
   'SOFI',
   'RIOT',
   'CLSK',
   'HUT',
   'CORZ',
-  'IONQ',
-  'OKLO',
-  'CRWV',
-  'NBIS',
-  'WDC',
-  'SNDK',
-  'CRCL',
-  'AVGO',
-  'MCD',
-  'GE',
-  'JPM',
-  'V',
-] as const;
-
-/** 주식 선물 스캔 상한 — 거래대금 상위 N 종목만 본다(얇은 종목은 호가 공백으로 왜곡) */
-export const STOCK_TOP_N = 36;
-
-/** 스캔 우선순위 주식 — 1차 큐에서 먼저 계산해 초반 화면에 주식 시그널이 뜨게 한다 */
-export const PRIORITY_STOCKS = ['NVDA', 'TSLA', 'MSTR', 'AAPL', 'META', 'QQQ'] as const;
+  'RDDT',
+  'APP',
+  'DKNG',
+  'SPCX',
+];
 
 export const CRYPTO_TOP_N = 36;
 
@@ -130,18 +118,16 @@ export const PRIORITY_MARKET_COUNT = 25;
 export function isStockSymbol(symbol: string): boolean {
   const base = symbol.replace(/USDT$/, '');
   if (base.endsWith('STOCK')) return true;
-  return (STOCK_WATCHLIST as readonly string[]).includes(base);
+  return STOCK_WATCHLIST.includes(base);
 }
 
 export function displayBase(symbol: string, base: string): string {
   return (base || symbol.replace(/USDT$/, '')).replace(/STOCK$/, '');
 }
 
-/**
- * 스캔 유니버스 = 주력 코인 3종 + 거래대금 상위 코인 + 거래대금 상위 주식 선물.
- * 코인은 늘 맨 앞(주력 코인 → 거래대금 순)에 두고, 주식 선물은 그 뒤에 붙인다.
- * FX·금·지수(RWA)는 어느 쪽에도 넣지 않는다.
- */
+/** 코인 주력 3종목 + 거래대금 상위 코인.
+ *  주력 코인(비트·이더·솔)은 거래대금·목록 순서와 무관하게 항상 맨 앞에 둔다.
+ *  주식 선물은 스캔 대상에서 빠졌다 — 계약 목록 단계(`api/bitget.fetchContracts`)에서 제외된다. */
 export function pickUniverse(contracts: Contract[], tickers: Ticker[]): Contract[] {
   const bySymbol = new Map(contracts.map((c) => [c.symbol, c]));
   const vol = new Map(tickers.map((t) => [t.symbol, t.quoteVolume]));
@@ -161,22 +147,14 @@ export function pickUniverse(contracts: Contract[], tickers: Ticker[]): Contract
     .filter((c) => c.asset === 'crypto' && !seen.has(c.symbol))
     .sort((a, b) => (vol.get(b.symbol) ?? 0) - (vol.get(a.symbol) ?? 0))
     .slice(0, CRYPTO_TOP_N);
-  for (const c of cryptos) add(c);
 
-  // 3) 거래대금 상위 주식 선물 — 워치리스트 안에서만
-  const stocks = contracts
-    .filter((c) => c.asset === 'stock' && !seen.has(c.symbol))
-    .sort((a, b) => (vol.get(b.symbol) ?? 0) - (vol.get(a.symbol) ?? 0))
-    .slice(0, STOCK_TOP_N);
-  for (const c of stocks) add(c);
-
-  return picked;
+  return [...picked, ...cryptos];
 }
 
 /**
  * 2단계 스캔의 1차 큐.
  *  - tier0: 즐겨찾기 종목 + 비트·이더·솔 (가장 먼저 → 0.5~1초 안에 핵심 시그널)
- *  - tier1: 주요 코인 · 거래대금 상위 25개 마켓 + 주식 대표 6종목 (2~3초 안에 화면에 표시)
+ *  - tier1: 주요 코인 · 거래대금 상위 25개 마켓 (2~3초 안에 화면에 표시)
  *  - 나머지 마켓은 2차 큐로 이어서 스캔한다.
  */
 export function pickPrioritySymbols(
@@ -199,7 +177,6 @@ export function pickPrioritySymbols(
 
   const tier1: string[] = [];
   for (const symbol of MAJOR_COINS) push(tier1, symbol);
-  for (const base of PRIORITY_STOCKS) push(tier1, `${base}USDT`);
   const byVolume = contracts
     .filter((c) => c.asset === 'crypto')
     .sort((a, b) => (vol.get(b.symbol) ?? 0) - (vol.get(a.symbol) ?? 0));

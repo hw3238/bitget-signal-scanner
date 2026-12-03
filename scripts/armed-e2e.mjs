@@ -7,7 +7,7 @@
  *  1) 자동매매를 켜면 감시 목록에만 있는 1.2R 시그널(WLD)이 스캐너(최소 1.5R)에 **배지와 함께** 뜬다.
  *  2) 감시 카드는 목록 **맨 위**에 온다(페이지 나눔에 가려지지 않는다).
  *  3) 자동매매를 끄면 그 카드는 사라진다 — 감시 상태가 표시를 결정한다.
- *  4) 사용자가 좁힌 범위(자산 '주식선물'·검색어)에서는 감시 카드도 빠진다.
+ *  4) 사용자가 좁힌 범위(자산 '전체' 밖·검색어)에서는 감시 카드도 빠진다.
  *  5) 스캐너 필터를 낮추지 않아도(=1.5R 그대로) 감시 시그널이 보인다.
  */
 import { spawn } from 'node:child_process';
@@ -221,7 +221,7 @@ const NATIVE_MOCK = () => {
   ].map((s) => ({ name: s.split(':')[0], rtype: 'promise' }));
   methods.push({ name: 'addListener', rtype: 'callback' }, { name: 'removeListener', rtype: 'callback' });
   const handlers = {
-    appInfo: async () => ({ versionName: '1.6.4', versionCode: 19, packageName: 'com.hw3238.bitgetscanner' }),
+    appInfo: async () => ({ versionName: '1.6.5', versionCode: 20, packageName: 'com.hw3238.bitgetscanner' }),
     notificationPermission: async () => ({ granted: true, supported: true }),
     bitgetHasKeys: async () => ({ hasKeys: true, demo: true, apiKeyMasked: 'bg_arm••••', passphraseSet: true, savedAt: Date.now() }),
     bitgetTestConnection: async () => ({
@@ -360,9 +360,11 @@ check('감시 중이 아닌 BTC 카드에는 배지가 없다', !btcArmed);
 await page.screenshot({ path: `${OUT}/231-v164-scanner-armed.png`, fullPage: false });
 
 /* ---------------- 3) 사용자가 좁힌 범위 ---------------- */
-await page.locator('[data-asset-filter] button[data-asset="stock"]').click();
-await page.waitForTimeout(400);
-check('자산 [주식선물] 단독 — 코인 감시 카드는 빠진다', !(await cardSymbols()).includes('WLD'), (await cardSymbols()).join(','));
+check(
+  '자산 필터는 코인·전체 두 가지(주식선물 없음)',
+  (await page.evaluate(() => [...document.querySelectorAll('[data-asset-filter] button')].map((b) => b.getAttribute('data-asset')).join(','))) ===
+    'crypto,all',
+);
 await page.locator('[data-asset-filter] button[data-asset="all"]').click();
 await page.waitForTimeout(400);
 check('자산 [전체] — 감시 카드가 다시 보인다', (await cardSymbols()).includes('WLD'));

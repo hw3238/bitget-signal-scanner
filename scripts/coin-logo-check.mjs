@@ -202,16 +202,7 @@ const run = async () => {
     };
   });
 
-  // v1.6.3 주식 선물 복원 뒤로는 지금 화면에 코인 카드가 하나도 없을 수 있다(주식선물은 글자 아바타).
-  //  · 코인 카드가 있으면 그중 이미지가 실제로 로드됐는지 보고, 없으면 아바타 폴백이 정상인지만 본다.
-  const coinCards = logos.rows.filter((r) => r.asset === '코인');
-  check(
-    '카드 로고 이미지 로드',
-    coinCards.length ? coinCards.some((r) => r.loaded) : logos.rows.length > 0 && logos.avatar.length === logos.rows.length,
-    coinCards.length
-      ? `${coinCards.filter((r) => r.loaded).length}/${coinCards.length}건 로드 · 내장 아이콘 ${logos.bundled}건`
-      : `코인 카드 0건 — 주식선물 아바타 ${logos.avatar.length}/${logos.total}건`,
-  );
+  check('카드 로고 이미지 로드', logos.loaded > 0, `${logos.loaded}/${logos.total}건 로드 · 내장 아이콘 ${logos.bundled}건`);
   check('깨진 로고 이미지 0건', logos.broken === 0 && logos.pending === 0, `broken=${logos.broken} pending=${logos.pending}`);
   check('로고 img 대체텍스트(깨진 아이콘 alt) 0건', logos.altExposed === 0, `alt 노출 ${logos.altExposed}건`);
   const sentTimes = await page.evaluate(() =>
@@ -295,19 +286,15 @@ const run = async () => {
     check('1000 단위 파생 심볼 정규화', true, '해당 종목 없음 — 생략');
   }
 
-  /* ---------- 4) 주식선물 복원(v1.6.3) — 필터가 있고, 카드 로고는 글자 아바타로 폴백 ---------- */
+  /* ---------- 4) 주식선물 없음(v1.6.5) — 필터도 카드도 남아 있지 않다 ---------- */
   const assets = await page.evaluate(() =>
     [...document.querySelectorAll('[data-asset-filter] button')].map((b) => b.textContent?.trim()),
   );
-  check('자산 필터에 주식선물 복원(코인·주식선물·전체)', assets.includes('주식선물') && assets.includes('코인'), assets.join('|'));
-  await page.locator('[data-asset-filter] button[data-asset="stock"]').first().click();
-  await page.waitForTimeout(900);
-  const stockCards = await page.locator('.signal-card:not(.skeleton)').count();
-  const stockBroken = await page.evaluate(
-    () =>
-      [...document.querySelectorAll('.signal-card .sym-logo img')].filter((img) => img.naturalWidth === 0).length,
+  check('자산 필터에 주식선물 없음(코인·전체)', !assets.includes('주식선물') && assets.includes('코인'), assets.join('|'));
+  const stockCards = await page.evaluate(
+    () => [...document.querySelectorAll('.signal-card:not(.skeleton) .asset')].filter((e) => e.textContent?.trim() === '주식선물').length,
   );
-  check('주식선물 필터 동작 · 깨진 로고 0건', stockBroken === 0, `${stockCards}건 카드 · 깨진 이미지 ${stockBroken}건`);
+  check('주식선물 카드 0건', stockCards === 0, `${stockCards}건`);
   await page.locator('.segmented button', { hasText: '코인' }).first().click();
   await page.waitForTimeout(800);
 

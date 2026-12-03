@@ -1,6 +1,6 @@
 # COTA — 실시간 트레이딩 시그널
 
-비트겟 USDT-M **코인 선물·주식 선물**과 바이낸스 **USDT 마켓**을 거래소별로 따로 스캔해 고승률 셋업만 골라 주는 모바일 우선 스캐너입니다.
+비트겟 USDT-M **코인 선물**과 바이낸스 **USDT 마켓**을 거래소별로 따로 스캔해 고승률 셋업만 골라 주는 모바일 우선 스캐너입니다.
 거래소별 **딥 다크 프로 트레이딩 UI**(바이낸스 골드&차콜 · 비트겟 시안&옵시디언), 전면 한글 라벨, 종목별 가격 가독성,
 **연결된 비트겟 실계좌 잔고 기준** COTA 추천 레버리지, **비트겟 24시간 자동매매**(승률 우선 진입)를 제공합니다.
 
@@ -8,9 +8,26 @@
 | --- | --- |
 | 웹 (GitHub Pages) | <https://hw3238.github.io/bitget-signal-scanner/> |
 | APK 다운로드 | <https://github.com/hw3238/bitget-signal-scanner/releases/latest/download/bitget-crt-scanner.apk> |
-| 현재 버전 | **v1.6.4** (versionCode 19 · 감시 시그널 무조건 노출 · 주식선물 자동매매 · 본절 스탑로스 · 손절폭 축소) |
+| 현재 버전 | **v1.6.5** (versionCode 20 · 주식 선물 제거·코인 전용 복구 · 감시 시그널 무조건 노출 · 본절 스탑로스 · 손절폭 축소) |
+
+## 🆕 v1.6.5 — 🧹 주식 선물 제거 · 코인 전용 복구 (v1.6.3 이전으로 되돌림)
+
+- **주식 선물(RWA)을 전부 걷어냈습니다** — v1.6.3·v1.6.4에서 넣었던 주식 선물 시그널·주식 전용 4기법·시황 주식 보드·
+  전략엔진 주식 패널·자산 필터 `주식선물`·NVDA/TSLA 퀵칩·카드 주식선물 배지와 전용 안내를 모두 제거했습니다.
+  계약·시세 목록 단계에서 RWA/주식 티커를 걸러내므로(`fetchContracts`·`fetchTickers`) 스캔·시황·알림·탐색 어디에도 섞이지 않습니다.
+- **자동매매 허용 종목은 다시 2택** — **전체 코인**(기본) · **메이저 4종**. 예전 저장본의 `'all'`(주식선물 포함)·`'stocks'` 는
+  `normalizeConfig` 가 `'crypto'` 로 안전하게 되돌립니다. 주식선물 원클릭 주문·`symbolScopeReason` 안내도 없어졌습니다.
+- **v1.6.4 코인 개선 3가지는 그대로 유지** — ① 🤖 자동매매 감시 시그널은 스캐너 필터와 무관하게 항상 노출(배지·리본·복원)
+  ② 🛡 50% 반익절 뒤 비트겟 거래소 SL 본절가 재설정 ③ 📉 기본 손절폭 축소(`STOP_WIDTH` 1H 2.5% · 4H 3.5%, 추천 배율 손절 손실 상한 40%).
+- **삭제된 파일** — `src/engine/stockStrategies.ts` · `scripts/stock-backtest.ts` · `scripts/stock-check.ts` ·
+  `npm run check:stocks` · `npm run bench:stocks`.
+- **검증** — `check:autotrade` 359건 · `check:armed` 29건 · `armed-e2e` 21건 · `check:stops` ALL PASS · `check:surge` 93건 ·
+  `check:native` 5종 122건 · `autotrade-e2e` 187건 · `exchange-e2e` 46건 · `coin-logo-check` 25건 · `features-check` 57건 ·
+  `check:cockpit` 57건 · `check:calc` 49건 · `check:settings` 18건 통과. 버전 `1.6.5` · APK `versionCode 20`.
 
 ## 🆕 v1.6.4 — 🤖 감시 시그널 무조건 노출 · 주식선물 자동매매 · 반익절 본절 SL · 손절폭 축소
+
+> ⚠️ 이 버전에서 함께 넣은 **주식선물 관련 항목은 v1.6.5에서 제거**되었습니다(코인 전용). 아래 두 항목(감시 노출·본절 SL·손절폭)은 그대로 유지됩니다.
 
 - **🤖 자동매매 감시 시그널은 스캐너 필터에 가려지지 않습니다** — 스캐너에 `WLDUSDT` 가 뜨지 않았는데 자동매매는 체결된
   문제(스캐너 1.5R vs 자동매매 1.2R · 거래대금 순위 36위 밖)를 고칩니다. 감시 중인 시그널은 **최소 손익비·진행중 필터를
@@ -142,7 +159,7 @@
     다음 방문부터는 바로 스캐너로 들어갑니다. 헤더의 **거래소 칩**을 누르거나 `설정 → 🏦 거래소` 카드에서 **언제든 전환**할 수 있습니다.
   - **거래소별 독립 탐지**: 시그널 목록·급등 탐색기·계약·캔들·시그널 이력이 거래소별로 분리됩니다(캐시 키 `exchange|symbol|tf`).
     거래소를 바꾸면 이전 거래소의 시그널·후보를 **즉시 비우고** 새 거래소 마켓만 다시 스캔합니다.
-    · Bitget = USDT-M **코인** 선물 (주식 선물 RWA는 **v1.6.1에서 전면 제거** — 계약·시세 목록 단계에서 제외)
+    · Bitget = USDT-M **코인** 선물 (주식 선물·금·지수 RWA는 **v1.6.5에서 전면 제거** — 계약·시세 목록 단계에서 제외)
     · Binance = USDT 마켓 코인 전용(법정화폐 쌍 제외)
   - **바이낸스 데이터 경로(정직한 폴백)**: ① `fapi.binance.com`(선물) → 451·CORS·네트워크 실패 시 ② `data-api.binance.vision/api/v3`(공식 현물 마켓 데이터, 지역 무관).
     화면의 **출처 배지**(`data-scan-source`)에 실제로 붙은 곳(`바이낸스 선물` / `바이낸스 현물 데이터` / `비트겟 선물`)을 그대로 표시합니다.
@@ -321,7 +338,7 @@
   분석 결과 재사용으로 자동 갱신은 **티커만 새로 받아 0.3~0.5초**에 현재가·수익률을 갱신합니다.
   앱을 다시 열면 직전 스캔 스냅숏을 즉시 복원하고 뒤에서 조용히 최신화합니다(헤드리스 실측: 첫 시그널 11.3→2.4초,
   전체 스캔 18.2→11.0초, 재진입 11.0→0.8초, 429 0건). 상단에 `⚡ 10.8초 완료` / `⚡ 캐시 0.4초`로 걸린 시간이 표시됩니다.
-- **스캐너** — 코인 선물 시그널(자산 필터 = 코인/전체, 주식 선물은 v1.6.1에서 제거). 승률 55%·손익비 1.5R 이상 전략만 채택.
+- **스캐너** — 코인 선물 시그널(자산 필터 = 코인/전체, 주식 선물은 v1.6.5에서 제거). 승률 55%·손익비 1.5R 이상 전략만 채택.
 - **검증된 매매법 8종** — 상위 코인 선물 트레이더 기법을 그대로 모델링해 실제 비트겟 **150개 마켓 × 1H/4H 500봉**에
   전수 백테스트(테이커 왕복 0.12% 차감)하고, **1건 기대값이 플러스이고 앞/뒤 반쪽 모두 플러스인 기법만** 남겼습니다.
   | 매매법 | 표본 | 승률 | 1건 기대값 | PF |
@@ -482,7 +499,7 @@ node scripts/notify-check.mjs       # 알림 로직 + 설정 UI
 node scripts/favorites-check.mjs    # 즐겨찾기·검색·더보기·기록
 node scripts/pages-check.mjs        # /bitget-signal-scanner/ 서브패스 배포 경로
 node scripts/live-check.mjs         # 라이브 Pages 검증
-node scripts/live-v164-check.mjs    # 라이브 v1.6.4 — 버전·최신 릴리즈·스캐너·허용 종목 4택·본절 안내 (스크린샷 232~234)
+node scripts/live-v165-check.mjs    # 라이브 v1.6.5 — 버전·최신 릴리즈·스캐너(주식선물 필터 없음)·허용 종목 2택·감시 배지
 node scripts/live-exchange-check.mjs # 라이브 거래소 선택 → 바이낸스 시그널 → 비트겟 전환 검증 (스크린샷 114~116)
 node scripts/live-innovations-check.mjs # 라이브 DNA·청산 자석·섹터 레이더 검증 (스크린샷 162~165)
 node scripts/live-realtime-check.mjs  # 라이브 고래 체결 테이프(실제 WS 체결)·실시간 코인 뉴스 검증 (스크린샷 173~176)
@@ -517,7 +534,7 @@ src/
                 MenuTab(허브·파인더) · AlertsTab(맞춤 알림·경제지표) · KimchiRadar · KeyMatchRadar · Doppelganger · PositionSurvival
                 SizingCalc · FeeCalc · ImageCardModal · cardKit · marketBriefCard · survivalCard · doppelCard
                 ShareModal · OnboardingModal · MiniCandles · BottomNav · shareCard(canvas)
-  engine/       backtest · strategies · indicators · universe(코인 주력+주식 워치리스트)
+  engine/       backtest · strategies · indicators · universe(코인 주력 + 거래대금 상위 · RWA/주식 티커 제외)
                 alerts(맞춤 알림 조건·판정·문구) · macroCalendar(미국 지표 일정·컨센서스·롱숏 가이드)
   hooks/        useScanner · useFavorites
   lib/          format(가격·손익비) · profile(추천 레버리지) · account(연결 계좌 잔고 기준)

@@ -69,7 +69,6 @@ import {
   signalReadyAt,
   statusBadge,
   symbolAllowed,
-  symbolScopeReason,
   todayFillCount,
   tickSizeOf,
   toArmedPlan,
@@ -189,17 +188,17 @@ check(
 check('포지션 수는 정수로', normalizeConfig({ maxPositions: 2.7 }).maxPositions === 3);
 check('잘못된 mode 는 demo 로', normalizeConfig({ mode: 'x' as never }).mode === 'demo');
 check('허용 종목: 저장된 majors 는 그대로, 미지정은 crypto', normalizeConfig({ symbols: 'majors' }).symbols === 'majors' && normalizeConfig({}).symbols === 'crypto' && normalizeConfig({ symbols: 'nope' as never }).symbols === 'crypto');
-// v1.6.4 — 자동매매 허용 종목에 주식 선물 복귀. 'all'(코인+주식)·'stocks'(주식선물만)을 그대로 살린다.
+// v1.6.5 — 주식 선물 제거(코인 전용). 예전 저장본의 'all'(주식선물 포함)·'stocks'는 코인으로 안전하게 되돌린다.
 check(
-  '허용 종목: all·stocks 저장본을 그대로 유지',
-  normalizeConfig({ symbols: 'all' }).symbols === 'all' && normalizeConfig({ symbols: 'stocks' }).symbols === 'stocks',
+  '허용 종목: 예전 all·stocks(주식선물 포함) 저장본은 crypto 로 폴백',
+  normalizeConfig({ symbols: 'all' as never }).symbols === 'crypto' &&
+    normalizeConfig({ symbols: 'stocks' as never }).symbols === 'crypto',
 );
 
 /* v1.5.5 재배포 — 허용 종목 기본값 '전체 코인' (주식선물·FX 제외) */
 const cryptoCfg = normalizeConfig({ ...cfg, symbols: 'crypto' });
 const majorsCfg = normalizeConfig({ ...cfg, symbols: 'majors' });
-const allCfg = normalizeConfig({ ...cfg, symbols: 'all' });
-const stocksCfg = normalizeConfig({ ...cfg, symbols: 'stocks' });
+const legacyAllCfg = normalizeConfig({ ...cfg, symbols: 'all' as never });
 check(
   '허용 종목(crypto): 알트 코인도 통과',
   symbolAllowed(cryptoCfg, 'BTCUSDT') && symbolAllowed(cryptoCfg, 'DOGEUSDT') && symbolAllowed(cryptoCfg, 'PEPEUSDT'),
@@ -217,19 +216,9 @@ check(
   MAJOR_SYMBOLS.every((s) => symbolAllowed(majorsCfg, s)) && !symbolAllowed(majorsCfg, 'DOGEUSDT') && !symbolAllowed(majorsCfg, 'TSLAUSDT'),
 );
 check(
-  '허용 종목(all): 코인과 주식선물 모두 허용 · FX 는 제외',
-  symbolAllowed(allCfg, 'DOGEUSDT') && symbolAllowed(allCfg, 'TSLAUSDT') && symbolAllowed(allCfg, 'NVDAUSDT') && !symbolAllowed(allCfg, 'XAUUSDT'),
+  '허용 종목(예전 all): 주식선물·FX 는 여전히 제외',
+  !symbolAllowed(legacyAllCfg, 'TSLAUSDT') && !symbolAllowed(legacyAllCfg, 'XAUUSDT') && symbolAllowed(legacyAllCfg, 'DOGEUSDT'),
 );
-check(
-  '허용 종목(stocks): 주식선물만 — 코인 거부',
-  symbolAllowed(stocksCfg, 'TSLAUSDT') && symbolAllowed(stocksCfg, 'MSTRUSDT') && !symbolAllowed(stocksCfg, 'BTCUSDT') && !symbolAllowed(stocksCfg, 'XAUUSDT'),
-);
-check(
-  '허용 종목(crypto): 주식선물 사유에 바꾸는 방법이 들어간다',
-  /허용 종목을 '코인\+주식' 또는 '주식선물'로 바꾸면/.test(symbolScopeReason(cryptoCfg, 'TSLAUSDT')),
-  symbolScopeReason(cryptoCfg, 'TSLAUSDT'),
-);
-check('허용 종목(stocks): 코인 거부 사유', /주식선물/.test(symbolScopeReason(stocksCfg, 'BTCUSDT')), symbolScopeReason(stocksCfg, 'BTCUSDT'));
 check('코인 판정: 스캐너 분류와 같은 규칙', isCryptoSymbol('BTCUSDT') && !isCryptoSymbol('TSLAUSDT') && !isCryptoSymbol('XAUUSDT') && !isCryptoSymbol(''));
 check('메이저 판정', isMajorSymbol('btcusdt') && !isMajorSymbol('DOGEUSDT'));
 
@@ -390,21 +379,15 @@ const altCrypto = genie({ config: { ...on, symbols: 'crypto' }, signal: { symbol
 check('게이트: 전체 코인이면 알트 코인 통과', altCrypto.allowed, altCrypto.reason);
 const stockCrypto = genie({ config: { ...on, symbols: 'crypto' }, signal: { symbol: 'TSLAUSDT', base: 'TSLA' } });
 check(
-  '게이트: 전체 코인 · 주식선물은 허용 종목을 바꾸면 된다고 안내하며 거부',
-  stockCrypto.code === 'symbol' && /주식 선물입니다/.test(stockCrypto.reason) && /바꾸면 자동매매됩니다/.test(stockCrypto.reason),
+  '게이트: 전체 코인 · 주식선물은 코인 종목 아님 사유로 거부',
+  stockCrypto.code === 'symbol' && /코인 종목이 아니어서 제외/.test(stockCrypto.reason),
   stockCrypto.reason,
 );
 const majorReason = genie({ config: { ...on, symbols: 'majors' }, signal: { symbol: 'DOGEUSDT', base: 'DOGE' } });
 check('게이트: 메이저 4종 범위 사유 문구', /메이저 4종/.test(majorReason.reason), majorReason.reason);
 check(
-  '게이트: 허용 종목 all — 주식선물 자동 진입 통과',
-  genie({ config: { ...on, symbols: 'all' }, signal: { symbol: 'TSLAUSDT', base: 'TSLA', asset: 'stock', rr: 1.3 } }).allowed,
-  genie({ config: { ...on, symbols: 'all' }, signal: { symbol: 'TSLAUSDT', base: 'TSLA', asset: 'stock', rr: 1.3 } }).reason,
-);
-check(
-  '게이트: 허용 종목 stocks — 주식선물 통과 · 코인 거부',
-  genie({ config: { ...on, symbols: 'stocks' }, signal: { symbol: 'TSLAUSDT', base: 'TSLA', asset: 'stock', rr: 1.3 } }).allowed &&
-    !genie({ config: { ...on, symbols: 'stocks' }, signal: { symbol: 'BTCUSDT', base: 'BTC' } }).allowed,
+  '게이트: 예전 all 저장본이어도 주식선물은 거부(제거된 종목)',
+  !genie({ config: { ...on, symbols: 'all' as never }, signal: { symbol: 'TSLAUSDT', base: 'TSLA' } }).allowed,
 );
 check('게이트: 승률 미달 → winrate', genie({ config: { ...on, minWinRate: 70 }, signal: { winRate: 62 } }).code === 'winrate');
 // 전수 검증(표본 부족) 채택 신호는 승률이 낮게 표기된다 — 기대값이 확실한 기법은 승률 기준을 우회한다.

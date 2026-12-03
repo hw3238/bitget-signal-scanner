@@ -1,14 +1,8 @@
 import type { Candle, Signal, StrategyStats, SymbolAnalysis, Trade, AssetClass, TF, AdoptBasis, StrategyMeta } from './types';
-import { STRATEGIES } from './types';
+import { STRATEGIES, STRATEGY_BY_ID } from './types';
 import { buildSeries } from './indicators';
 import { DETECTORS } from './strategies';
-import {
-  STOCK_BENCH_GATE,
-  STOCK_MIN_RR,
-  STOCK_PROFILE_DETECTORS,
-  STOCK_STRATEGIES,
-} from './stockStrategies';
-import { validateSetup, riskPctOf, STOP_WIDTH, type StopWidth } from './risk';
+import { validateSetup, riskPctOf, STOP_WIDTH } from './risk';
 
 export { STOP_WIDTH, riskPctOf };
 
@@ -46,47 +40,6 @@ export const BENCH_GATE = {
   /** 수수료 차감 후 1건 기대값 하한(R) */
   minExp: 0.2,
 } as const;
-
-/**
- * 자산군별 엔진 프로파일.
- *  · 코인: 2026-11-23 전수 백테스트로 채택한 7종 + 승률 55%·손익비 1.5R 기준.
- *  · 주식 선물: 2026-12-03 실제 비트겟 주식 선물 40종목 백테스트로 고른 4종 + 승률 45%·손익비 1.2R 기준.
- */
-export interface EngineProfile {
-  asset: AssetClass;
-  strategies: StrategyMeta[];
-  detectors: Record<string, (c: Candle[], s: ReturnType<typeof buildSeries>, i: number, tf: TF) => any>;
-  gate: GateOptions;
-  benchGate: { minN: number; minWinRate: number; minExp: number };
-  /** 최소 손익비 — 주식은 승률 우선으로 1.2R */
-  minRR: number;
-  /** 손절폭 허용 표 */
-  width: StopWidth;
-}
-
-export const COIN_PROFILE: EngineProfile = {
-  asset: 'crypto',
-  strategies: STRATEGIES,
-  detectors: DETECTORS,
-  gate: DEFAULT_GATE,
-  benchGate: BENCH_GATE,
-  minRR: MIN_RR,
-  width: STOP_WIDTH,
-};
-
-export const STOCK_PROFILE: EngineProfile = {
-  asset: 'stock',
-  strategies: STOCK_STRATEGIES,
-  detectors: STOCK_PROFILE_DETECTORS,
-  gate: { minTrades: MIN_TRADES, minWinRate: 45, minRR: STOCK_MIN_RR, minExpectancy: 0 },
-  benchGate: STOCK_BENCH_GATE,
-  minRR: STOCK_MIN_RR,
-  width: STOP_WIDTH,
-};
-
-export function profileFor(asset: AssetClass): EngineProfile {
-  return asset === 'stock' ? STOCK_PROFILE : COIN_PROFILE;
-}
 
 /** 진행중 시그널 강조 구간(봉) */
 export const SCAN_SIGNAL_BARS = 10;
@@ -140,19 +93,10 @@ export function resolveTrade(candles: Candle[], entryIdx: number, side: Trade['s
   return { side, entryIdx, entry, stop, target, exitIdx: null, result: 'open', rResult: 0, bars: last - entryIdx, tags };
 }
 
-export function runBacktest(
-  candles: Candle[],
-  series: ReturnType<typeof buildSeries>,
-  strategyId: string,
-  tf: TF,
-  from: number,
-  to: number,
-  profile: EngineProfile = COIN_PROFILE,
-): Trade[] {
-  const detect = profile.detectors[strategyId];
+export function runBacktest(candles: Candle[], series: ReturnType<typeof buildSeries>, strategyId: string, tf: TF, from: number, to: number): Trade[] {
+  const detect = DETECTORS[strategyId];
   if (!detect) return [];
-  const meta = profile.strategies.find((s) => s.id === strategyId);
-  if (!meta) return [];
+  const meta = STRATEGY_BY_ID[strategyId];
   const trades: Trade[] = [];
   let blockedUntil = -1;
   for (let i = Math.max(from, meta.warmup); i <= to; i++) {
@@ -160,7 +104,7 @@ export function runBacktest(
     const raw = detect(candles, series, i, tf);
     if (!raw) continue;
     // 손절폭 상한·정밀 타점 필터를 백테스트에도 동일 적용 (통과한 셋업만 집계)
-    const setup = validateSetup(raw, tf, profile.width, profile.minRR);
+    const setup = validateSetup(raw, tf);
     if (!setup) continue;
     const trade = resolveTrade(candles, i, setup.side, setup.entry, setup.stop, setup.target, setup.tags);
     trades.push(trade);
@@ -220,17 +164,12 @@ function qualifies(stats: StrategyStats, gate: GateOptions = DEFAULT_GATE): bool
   return true;
 }
 
-export function benchProven(
-  meta: StrategyMeta,
-  tf?: TF,
-  benchGate: { minN: number; minWinRate: number; minExp: number } = BENCH_GATE,
-): boolean {
+export function benchProven(meta: StrategyMeta, tf?: TF): boolean {
   const b = meta.bench;
-  if (!(b.n >= benchGate.minN && b.winRate >= benchGate.minWinRate && b.exp >= benchGate.minExp)) return false;
+  if (!(b.n >= BENCH_GATE.minN && b.winRate >= BENCH_GATE.minWinRate && b.exp >= BENCH_GATE.minExp)) return false;
   // 타임프레임별 검증 승률도 같은 하한을 넘어야 한다 — 전수 전체는 통과해도
   // 특정 타임프레임에서 승률이 낮으면 그 TF에는 채택하지 않는다.
-  // (0 = 그 타임프레임 표본 없음 → 해당 TF 기법이 아니므로 검사하지 않는다)
-  if (tf && Number.isFinite(b.byTf?.[tf]) && b.byTf[tf] > 0 && b.byTf[tf] < benchGate.minWinRate) return false;
+  if (tf && Number.isFinite(b.byTf?.[tf]) && b.byTf[tf] < BENCH_GATE.minWinRate) return false;
   return true;
 }
 
@@ -283,31 +222,29 @@ export function analyzeSymbol(
   tf: TF,
   candles: Candle[],
   decimals?: number,
-  gate?: GateOptions,
+  gate: GateOptions = DEFAULT_GATE,
 ): SymbolAnalysis | null {
   if (candles.length < 80) return null;
-  const profile = profileFor(asset);
-  const marketGate = gate ?? profile.gate;
   const series = buildSeries(candles);
   const last = candles.length - 1;
   const isEnd = Math.max(0, last - RECENT_BARS);
 
   // 전략별 평가 — 마켓 실측(최근 60봉)과 전수 검증(전략 단위) 성적을 함께 본다.
-  const evaluated = profile.strategies.map((meta) => {
-    const trades = runBacktest(candles, series, meta.id, tf, 0, last, profile);
+  const evaluated = STRATEGIES.map((meta) => {
+    const trades = runBacktest(candles, series, meta.id, tf, 0, last);
     const isTrades = trades.filter((t) => t.entryIdx <= isEnd);
     const oosTrades = trades.filter((t) => t.entryIdx > isEnd);
     const isStats = aggregate(isTrades);
     const stats = aggregate(oosTrades);
-    const localOk = qualifies(stats, marketGate);
-    const proven = benchProven(meta, tf, profile.benchGate);
+    const localOk = qualifies(stats, gate);
+    const proven = benchProven(meta, tf);
     // 전수 검증 기법은 마켓 표본이 모자라도 채택한다 — 단 최근 마켓 표본이 반증하면 제외.
     const contradicted = proven && !localOk && localCounterEvidence(stats, oosTrades);
     const eligible = localOk || (proven && !contradicted);
     const basis: AdoptBasis = localOk ? 'market' : 'bench';
     const priority = eligible ? adoptionPriority(meta, tf, stats, basis) : -1;
-    const pastOk = qualifies(isStats, marketGate) || proven;
-    const pastPriority = pastOk ? adoptionPriority(meta, tf, isStats, qualifies(isStats, marketGate) ? 'market' : 'bench') : -1;
+    const pastOk = qualifies(isStats, gate) || proven;
+    const pastPriority = pastOk ? adoptionPriority(meta, tf, isStats, qualifies(isStats, gate) ? 'market' : 'bench') : -1;
     return { meta, trades, isStats, stats, localOk, proven, contradicted, eligible, basis, priority, pastPriority };
   });
 
@@ -320,7 +257,7 @@ export function analyzeSymbol(
   const pastLeader = [...evaluated].filter((e) => e.pastPriority >= 0).sort((a, b) => b.pastPriority - a.pastPriority)[0] ?? null;
   let replacement: SymbolAnalysis['replacement'] = null;
   if (pastLeader && chosen && pastLeader.meta.id !== chosen.meta.id) {
-    const hasEvidence = pastLeader.stats.n >= marketGate.minTrades;
+    const hasEvidence = pastLeader.stats.n >= gate.minTrades;
     const failsThreshold = hasEvidence && !pastLeader.localOk && !pastLeader.proven;
     const clearlyWorse = hasEvidence && chosen.localOk && chosen.priority - pastLeader.priority >= 8;
     if (failsThreshold || clearlyWorse) {
@@ -328,8 +265,8 @@ export function analyzeSymbol(
       const toWinRate = chosen.basis === 'market' ? chosen.stats.winRate : chosen.meta.bench.winRate;
       const toRR = chosen.basis === 'market' ? chosen.stats.rr : chosen.meta.bench.avgWinR;
       const reasonParts: string[] = [];
-      if (isStat.winRate < marketGate.minWinRate) reasonParts.push(`최근 승률 ${isStat.winRate.toFixed(1)}% < 기준 ${marketGate.minWinRate}%`);
-      if (isStat.wins > 0 && isStat.rr < marketGate.minRR) reasonParts.push(`손익비 ${isStat.rr.toFixed(2)}R < 기준 ${marketGate.minRR}R`);
+      if (isStat.winRate < gate.minWinRate) reasonParts.push(`최근 승률 ${isStat.winRate.toFixed(1)}% < 기준 ${gate.minWinRate}%`);
+      if (isStat.wins > 0 && isStat.rr < gate.minRR) reasonParts.push(`손익비 ${isStat.rr.toFixed(2)}R < 기준 ${gate.minRR}R`);
       if (!isStat.wins) reasonParts.push(`최근 표본 ${isStat.n}건 전패`);
       if (!reasonParts.length) reasonParts.push(`전수 검증 성적 상위 전략 우선 채택(기대값 × 승률)`);
       replacement = {

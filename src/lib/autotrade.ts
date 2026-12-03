@@ -22,16 +22,14 @@ import { exchangeLeverageCap } from './profile';
 
 export type AutoMode = 'demo' | 'live';
 /**
- * 허용 종목 범위 (v1.6.4)
+ * 허용 종목 범위
  *  · 'crypto' — **모든 비트겟 코인 USDT-M 선물** (기본값)
  *  · 'majors' — 메이저 4종(BTC·ETH·SOL·XRP)만
- *  · 'all'    — **코인 + 주식 선물** (FX·금·지수 RWA 는 제외)
- *  · 'stocks' — **주식 선물(RWA)만**
  *
- * 예전(v1.6.1~v1.6.3)에는 `'all'` 저장본을 `'crypto'` 로 되돌렸지만, v1.6.4 부터는
- * 사용자가 고른 `'all'`·`'stocks'` 를 그대로 존중한다.
+ * 주식 선물은 v1.6.5에서 제거됐다(코인 전용). 예전 저장본의 `'all'`(주식선물 포함)·
+ * `'stocks'` 는 `normalizeConfig`가 `'crypto'`로 안전하게 되돌린다.
  */
-export type SymbolScope = 'crypto' | 'majors' | 'all' | 'stocks';
+export type SymbolScope = 'crypto' | 'majors';
 
 export interface AutoTradeConfig {
   /** 자동매매 스위치 (기본 OFF) */
@@ -46,7 +44,7 @@ export interface AutoTradeConfig {
   maxPositions: number;
   /** 1일 최대 손실 한도(% of 계좌) */
   dailyLossPct: number;
-  /** 허용 종목 — 전체 코인(기본) / 메이저 4종 / 코인+주식 / 주식선물만 */
+  /** 허용 종목 — 전체 코인(기본) / 메이저 4종 */
   symbols: SymbolScope;
   /** 진입에 필요한 최근 승률(%) — 기본 45%. 전수 기대값 플러스 기법은 이 기준을 우회한다 */
   minWinRate: number;
@@ -145,9 +143,8 @@ export function normalizeConfig(raw: Partial<AutoTradeConfig> | null | undefined
     maxPositions: num(src.maxPositions, DEFAULTS.maxPositions),
     dailyLossPct: num(src.dailyLossPct, DEFAULTS.dailyLossPct),
     // 미지정·구버전 저장본은 기본값 'crypto'(전체 코인)로 읽는다.
-    // v1.6.4 — 사용자가 고른 'all'(코인+주식) · 'stocks'(주식선물만)은 그대로 살린다.
-    symbols:
-      src.symbols === 'majors' || src.symbols === 'all' || src.symbols === 'stocks' ? src.symbols : 'crypto',
+    // 주식선물 포함('all')·주식선물만('stocks')이 저장돼 있던 사용자도 코인으로 되돌린다(제거된 기능).
+    symbols: src.symbols === 'majors' ? 'majors' : 'crypto',
     minWinRate: num(src.minWinRate, DEFAULTS.minWinRate),
     minRR: num(src.minRR, DEFAULTS.minRR),
     maxLeverage: num(src.maxLeverage, DEFAULTS.maxLeverage),
@@ -358,7 +355,7 @@ export function isMajorSymbol(symbol: string): boolean {
 }
 
 /**
- * 코인 USDT-M 선물인가 — FX/RWA(금·은·지수·환율)와 주식 선물을 뺀 나머지.
+ * 코인 USDT-M 선물인가 — FX/RWA(금·은·지수·환율)와 알려진 주식 티커를 뺀 나머지.
  * 판정은 스캐너가 계약을 분류할 때 쓰는 것과 같은 규칙(`engine/universe`)이다.
  */
 export function isCryptoSymbol(symbol: string): boolean {
@@ -370,31 +367,9 @@ export function isCryptoSymbol(symbol: string): boolean {
 /** 이 종목을 자동매매가 건드려도 되는가 — 설정 범위에 따라 */
 export function symbolAllowed(config: AutoTradeConfig, symbol: string): boolean {
   const s = (symbol ?? '').toUpperCase();
-  if (!s) return false;
-  // 금·은·지수·환율(FX/RWA)은 주식 선물이 아니면 어떤 범위에서도 주문하지 않는다.
-  if (isFxSymbol(s)) return false;
-  const stock = isStockSymbol(s);
-  if (config.symbols === 'stocks') return stock;
-  if (config.symbols === 'all') return stock || isCryptoSymbol(s);
-  if (config.symbols === 'majors') return !stock && isMajorSymbol(s);
-  return isCryptoSymbol(s); // 'crypto'
-}
-
-/** 허용 종목 밖일 때 사용자에게 보여 줄 이유 — 어떻게 바꾸면 되는지까지 알려준다 */
-export function symbolScopeReason(config: AutoTradeConfig, symbol: string): string {
-  const s = (symbol ?? '').toUpperCase();
-  const base = s.replace(/USDT$/, '') || s;
-  if (isFxSymbol(s)) return `${base}는 금·지수·FX(RWA) 종목이라 자동매매 대상이 아닙니다.`;
-  if (isStockSymbol(s)) {
-    return config.symbols === 'stocks' || config.symbols === 'all'
-      ? `${base}는 자동매매 대상이 아닙니다.`
-      : `${base}는 주식 선물입니다 — 허용 종목을 '코인+주식' 또는 '주식선물'로 바꾸면 자동매매됩니다.`;
-  }
-  if (config.symbols === 'stocks') {
-    return `${base}는 코인 종목입니다 — 허용 종목이 '주식선물'로 설정되어 있습니다.`;
-  }
-  if (config.symbols === 'majors') return `${base}는 허용 종목(메이저 4종)이 아닙니다.`;
-  return `${base}는 자동매매 허용 종목이 아닙니다.`;
+  if (!isCryptoSymbol(s)) return false;
+  if (config.symbols === 'majors') return isMajorSymbol(s);
+  return true; // 'crypto'
 }
 
 /** 허용 종목 1회 마이그레이션 키 — 앱(localStorage)에 남긴다. */
@@ -551,7 +526,11 @@ export function evaluateEntry(ctx: EntryContext): EntryDecision {
     return { allowed: false, code: 'not-open', reason: `${base} 시그널이 이미 종료되어 진입하지 않습니다.` };
   }
   if (!symbolAllowed(config, signal.symbol)) {
-    return { allowed: false, code: 'symbol', reason: symbolScopeReason(config, signal.symbol) };
+    const reason =
+      config.symbols === 'majors'
+        ? `${base}는 허용 종목(메이저 4종)이 아닙니다.`
+        : `${base}는 코인 종목이 아니어서 제외합니다.`;
+    return { allowed: false, code: 'symbol', reason };
   }
   // 승률 기준 — 전수 검증 채택 신호는 표본 부족으로 승률이 낮게 표기되므로,
   // 기대값이 확실한 기법(전수 0.2R 이상 = 플러스 기대값)은 승률 기준을 우회해 진입한다.

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Contract, Signal } from '../engine/types';
 import type { ScanState } from '../hooks/useScanner';
 import { BENCH_GATE, MIN_WINRATE } from '../engine/backtest';
-import { STOCK_BENCH_GATE, STOCK_MIN_RR } from '../engine/stockStrategies';
 import { favoriteKey, type FavoriteEntry } from '../lib/favorites';
 import { fmtPct, tfLabel } from '../lib/format';
 import type { Settings } from '../lib/storage';
@@ -52,19 +51,15 @@ interface Props {
   armedPlans?: ArmedPlan[];
   /** 네이티브 서비스가 보고 있는 감시 건수 — 웹 목록과 다를 때 참고 표시 */
   armedNativeCount?: number;
-  /** 자동매매 허용 종목이 주식 선물을 포함하는가 — 원클릭 주문 가능 여부 */
-  stockAutoTradable?: boolean;
 }
 
-type AssetFilter = 'crypto' | 'stock' | 'all';
+type AssetFilter = 'crypto' | 'all';
 
 /** 주력 종목 원클릭 퀵 필터 */
 const QUICK_FILTERS: { key: string; label: string; query: string; asset: AssetFilter; hint: string }[] = [
   { key: 'btc', label: '₿ 비트', query: 'BTC', asset: 'crypto', hint: 'BTCUSDT' },
   { key: 'eth', label: 'Ξ 이더', query: 'ETH', asset: 'crypto', hint: 'ETHUSDT' },
   { key: 'sol', label: '◎ 솔', query: 'SOL', asset: 'crypto', hint: 'SOLUSDT' },
-  { key: 'nvda', label: 'NVDA', query: 'NVDA', asset: 'stock', hint: 'NVDAUSDT' },
-  { key: 'tsla', label: 'TSLA', query: 'TSLA', asset: 'stock', hint: 'TSLAUSDT' },
 ];
 
 const PAGE_SIZE = 12;
@@ -91,9 +86,8 @@ export function ScannerTab({
   quickOrderSymbol,
   armedPlans = [],
   armedNativeCount = 0,
-  stockAutoTradable = false,
 }: Props) {
-  const [asset, setAsset] = useState<AssetFilter>('all');
+  const [asset, setAsset] = useState<AssetFilter>('crypto');
   const [tf, setTf] = useState<TfFilter>('all');
   const [onlyOpen, setOnlyOpen] = useState(true);
   const [favOnly, setFavOnly] = useState(false);
@@ -110,24 +104,13 @@ export function ScannerTab({
     setVisible(PAGE_SIZE);
   }, [query, asset, tf, onlyOpen, favOnly, settings.minRR, settings.leverage]);
 
-  // 거래소를 바이낸스로 바꾸면 주식 선물 필터는 의미가 없다 — 전체로 되돌린다.
-  useEffect(() => {
-    if (exchange !== 'bitget' && asset === 'stock') setAsset('all');
-  }, [exchange, asset]);
-
-  /** 코인 + 주식 선물 시그널 — FX·금·지수는 스캔 대상이 아니다. */
-  const baseSignals = useMemo(
-    () => state.signals.filter((s) => s.asset === 'crypto' || s.asset === 'stock'),
-    [state.signals],
-  );
+  /** 코인 시그널만 — FX·금·지수와 주식 선물은 스캔 대상에서 빠졌다. */
+  const baseSignals = useMemo(() => state.signals.filter((s) => s.asset === 'crypto'), [state.signals]);
   const openSignals = useMemo(
     () => baseSignals.filter((s) => s.state === 'open'),
     [baseSignals],
   );
-  const scanFavorites = useMemo(
-    () => favorites.filter((f) => f.signal.asset === 'crypto' || f.signal.asset === 'stock'),
-    [favorites],
-  );
+  const scanFavorites = useMemo(() => favorites.filter((f) => f.signal.asset === 'crypto'), [favorites]);
 
   const counts = useMemo(
     () => ({
@@ -136,7 +119,6 @@ export function ScannerTab({
       h1: openSignals.filter((s) => s.tf === '1H').length,
       h4: openSignals.filter((s) => s.tf === '4H').length,
       crypto: openSignals.filter((s) => s.asset === 'crypto').length,
-      stock: openSignals.filter((s) => s.asset === 'stock').length,
     }),
     [openSignals],
   );
@@ -196,9 +178,7 @@ export function ScannerTab({
       onlyOpen,
       asset,
       tf,
-      // 주식 선물은 승률 우선 1.2R 목표가 정책이라 코인 최소 손익비(기본 1.5R)와 따로 본다.
       minRR: settings.minRR,
-      stockMinRR: STOCK_MIN_RR,
       terms,
     }),
     [onlyOpen, asset, tf, settings.minRR, terms],
@@ -231,10 +211,9 @@ export function ScannerTab({
 
   // 시그널이 실린 마켓 수 — 마켓 실측·전수 검증 어느 근거로 채택됐든 신호가 있는 마켓을 센다
   // 분석은 마켓×타임프레임 단위라, 화면의 '마켓 수'는 종목(심볼) 기준으로 센다.
-  const traded = (a: { asset: string }) => a.asset === 'crypto' || a.asset === 'stock';
-  const qualified = new Set(state.analyses.filter((a) => traded(a) && a.signals.length > 0).map((a) => a.symbol)).size;
-  const marketCount = new Set(state.analyses.filter(traded).map((a) => a.symbol)).size;
-  const stockMarketCount = new Set(state.analyses.filter((a) => a.asset === 'stock').map((a) => a.symbol)).size;
+  const isCoin = (a: { asset: string }) => a.asset === 'crypto';
+  const qualified = new Set(state.analyses.filter((a) => isCoin(a) && a.signals.length > 0).map((a) => a.symbol)).size;
+  const marketCount = new Set(state.analyses.filter(isCoin).map((a) => a.symbol)).size;
   const scanning = state.status === 'scanning';
   const pct = state.progress.total ? Math.round((state.progress.done / state.progress.total) * 100) : 0;
   /** 마지막 스캔 소요 — 캐시만 반영했는지 새로 받았는지 함께 보여준다. */
@@ -264,7 +243,7 @@ export function ScannerTab({
               진행 중 시그널 <span className="dot-live" /> <b>{openSignals.length}</b>
             </div>
             <div className="summary-sub">
-              {EXCHANGES[exchange].marketLine} · {marketCount}개 마켓(주식선물 {stockMarketCount}) · {qualified}개 마켓 시그널
+              {EXCHANGES[exchange].marketLine} · {marketCount}개 마켓 · {qualified}개 마켓 시그널
             </div>
           </div>
           <div className="scan-actions">
@@ -293,7 +272,6 @@ export function ScannerTab({
             {tfLabel('4H')} {counts.h4}
           </span>
           <span className="counter alt">평균 {fmtPct(avgRoi)}</span>
-          {counts.stock > 0 && <span className="counter alt">📈 주식선물 {counts.stock}</span>}
           {mineKeys.size > 0 && <span className="counter mine">📌 내 진입 {mineKeys.size}</span>}
           {armedCount > 0 && (
             <span
@@ -317,8 +295,8 @@ export function ScannerTab({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="코인·주식·심볼·전략 검색 (예: BTC, NVDA, EMA)"
-              aria-label="코인·주식·심볼·전략 검색"
+              placeholder="코인·심볼·전략 검색 (예: BTC, ETH, EMA)"
+              aria-label="코인·심볼·전략 검색"
               enterKeyHint="search"
             />
             {query && (
@@ -371,8 +349,6 @@ export function ScannerTab({
             {(
               ([
                 ['crypto', '코인'],
-                // 주식 선물은 비트겟 USDT-M 에만 있다 — 바이낸스 모드에서는 숨긴다.
-                ...(exchange === 'bitget' ? ([['stock', '주식선물']] as [AssetFilter, string][]) : []),
                 ['all', '전체'],
               ] as [AssetFilter, string][])
             ).map(([key, label]) => (
@@ -476,7 +452,7 @@ export function ScannerTab({
                 settings.leverageMode === 'auto'
                   ? 'COTA 추천 배율(잔고·손절폭 기준)'
                   : `레버리지 ${settings.leverage}x 고정`
-              } · 코인 ${counts.crypto}건${counts.stock > 0 ? ` · 주식선물 ${counts.stock}건(승률 우선 ${STOCK_MIN_RR.toFixed(1)}R 목표)` : ''}${
+              } · 코인 ${counts.crypto}건${
                 armedShown > 0
                   ? ` · ${ARMED_BADGE} ${armedShown}건은 손익비·진행중 필터와 무관하게 표시`
                   : armedCount > 0
@@ -506,7 +482,6 @@ export function ScannerTab({
             stale={row.stale}
             autoArmed={row.armed}
             armedRestored={row.reconstructed}
-            stockAutoTradable={stockAutoTradable}
             onQuickOrder={onQuickOrder}
             quickOrderMode={quickOrderMode}
             quickOrderBusy={!!quickOrderSymbol && quickOrderSymbol === row.signal.symbol}
@@ -575,10 +550,8 @@ export function ScannerTab({
           <div className="empty">
             <div className="empty-title">조건을 통과한 시그널이 없습니다</div>
             <p>
-              현재 {marketCount}개 마켓(주식선물 {stockMarketCount} 포함)을 200봉 기준으로 다시 계산했지만,
-              코인은 승률 {MIN_WINRATE}% · 손익비 {settings.minRR.toFixed(1)}R,
-              주식선물은 승률 {STOCK_BENCH_GATE.minWinRate}% · 손익비 {STOCK_MIN_RR.toFixed(1)}R 기준을
-              만족하는 진행중 시그널이 없습니다.
+              현재 {marketCount}개 마켓을 200봉 기준으로 다시 계산했지만, 고승률 기준(승률 {MIN_WINRATE}% ·
+              손익비 {settings.minRR.toFixed(1)}R)을 만족하는 진행중 시그널이 없습니다.
             </p>
             <div className="empty-actions">
               <button
@@ -611,7 +584,7 @@ export function ScannerTab({
       <div className="feed-note">
         {EXCHANGES[exchange].marketLine} 캔들(1H/4H, 200봉) 기반 · 데이터 {marketSourceLabel(state.source)} · 마지막 스캔{' '}
         {state.finishedAt ? new Date(state.finishedAt).toLocaleTimeString('ko-KR', { hour12: false }) : '-'} ·
-        자동 갱신 {settings.refreshSec ? `${settings.refreshSec}초` : '꺼짐'} · 주식선물 {stockMarketCount}개 마켓(승률 우선 {STOCK_MIN_RR.toFixed(1)}R · 미국장 세션 기법 포함) · 즐겨찾기 {scanFavorites.length}개 저장됨
+        자동 갱신 {settings.refreshSec ? `${settings.refreshSec}초` : '꺼짐'} · 즐겨찾기 {scanFavorites.length}개 저장됨
       </div>
     </div>
   );

@@ -327,7 +327,7 @@ const run = async () => {
   check('Bitget 전환 → 저장값 변경', afterSwitch.stored === 'bitget', String(afterSwitch.stored));
   check('Bitget 전환 → 칩·요약 줄 변경', afterSwitch.chip === 'bitget' && /비트겟 USDT-M 선물/.test(afterSwitch.summary), afterSwitch.summary);
   check('Bitget 전환 → 출처 배지 = 비트겟 선물', afterSwitch.source === '비트겟 선물', afterSwitch.source);
-  check('Bitget 모드: 자산 필터에 주식선물 복원', afterSwitch.assets.includes('주식선물') && afterSwitch.assets.includes('코인'), afterSwitch.assets.join(','));
+  check('Bitget 모드: 자산 필터에도 주식선물 없음', !afterSwitch.assets.includes('주식선물') && afterSwitch.assets.includes('코인'), afterSwitch.assets.join(','));
   check(
     'Bitget 전환 → 카드가 전부 비트겟 마켓(이전 바이낸스 목록 비움)',
     afterSwitch.cards.length > 0 && afterSwitch.cards.every((s) => bitget.size === 0 || bitget.has(s)),

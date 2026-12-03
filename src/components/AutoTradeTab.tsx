@@ -60,8 +60,6 @@ const LEVERAGE_CAP_CHOICES = [0, 5, 10, 25, 50, 100] as const;
 /** 허용 종목 선택별 하단 설명 */
 const SYMBOL_SCOPE_HINT = {
   crypto: '모든 비트겟 코인 선물',
-  all: '코인 선물 + 주식 선물(RWA) — 금·지수·FX 는 제외',
-  stocks: '주식 선물(RWA)만 — 코인 시그널은 진입하지 않습니다',
   majors: `${MAJOR_SYMBOLS.map((s) => SYMBOL_LABEL[s] ?? s).join(' · ')} 4종만`,
 } as const;
 
@@ -679,22 +677,6 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
                 data-auto-symbols="crypto"
               >
                 전체 코인
-              </button>
-              <button
-                type="button"
-                className={draft.symbols === 'all' ? 'on' : ''}
-                onClick={() => setDraft((prev) => ({ ...prev, symbols: 'all' }))}
-                data-auto-symbols="all"
-              >
-                코인+주식
-              </button>
-              <button
-                type="button"
-                className={draft.symbols === 'stocks' ? 'on' : ''}
-                onClick={() => setDraft((prev) => ({ ...prev, symbols: 'stocks' }))}
-                data-auto-symbols="stocks"
-              >
-                주식선물만
               </button>
               <button
                 type="button"

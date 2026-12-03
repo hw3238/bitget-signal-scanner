@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import type { ScanState } from '../hooks/useScanner';
 import { BENCH_INFO, STRATEGIES, STRATEGY_BY_ID } from '../engine/types';
-import { STOCK_BENCH_GATE, STOCK_MIN_RR, STOCK_STRATEGIES, STOCK_STRATEGY_BY_ID } from '../engine/stockStrategies';
 import type { SwapLogEntry } from '../lib/storage';
 import { fmtAgo, fmtDateTime, fmtPct, fmtRR, tfLabel } from '../lib/format';
 import { STOP_WIDTH } from '../engine/risk';
@@ -53,27 +52,6 @@ export function EngineTab({ state, swapLog, leverage, onRescan, onClearLog }: Pr
       return b.priority - a.priority;
     });
   }, [state.analyses, leverage]);
-
-  const stockRows = useMemo(
-    () =>
-      STOCK_STRATEGIES.map((meta) => {
-        const mine = state.analyses.filter(
-          (a) => a.asset === 'stock' && a.signals.some((s) => s.strategyId === meta.id),
-        );
-        // 마켓 수는 종목 기준(1H·4H 중복 제거), 진행 건수는 시그널 기준
-        const markets = new Set(mine.map((a) => a.symbol)).size;
-        const open = mine.reduce(
-          (acc, a) => acc + a.signals.filter((s) => s.strategyId === meta.id && s.state === 'open').length,
-          0,
-        );
-        return { meta, markets, open };
-      }),
-    [state.analyses],
-  );
-  const stockMarkets = new Set(state.analyses.filter((a) => a.asset === 'stock').map((a) => a.symbol)).size;
-  const stockOpen = state.analyses
-    .filter((a) => a.asset === 'stock')
-    .reduce((acc, a) => acc + a.signals.filter((s) => s.state === 'open').length, 0);
 
   const totalAdopted = state.analyses.filter((a) => a.signals.length > 0).length;
   const openTotal = state.analyses.reduce((acc, a) => acc + a.signals.filter((s) => s.state === 'open').length, 0);
@@ -148,50 +126,6 @@ export function EngineTab({ state, swapLog, leverage, onRescan, onClearLog }: Pr
             </div>
           </div>
         )}
-      </section>
-
-      <section className="panel stock-engine" data-stock-engine>
-        <header className="panel-head">
-          <h3>📈 주식 선물 전용 매매법</h3>
-          <span className="panel-note">
-            주식선물 {stockMarkets}종목 · 진행 중 {stockOpen}건
-          </span>
-        </header>
-        <ul className="strat-list">
-          {stockRows.map((r) => (
-            <li key={r.meta.id} className={`strat-row ${r.markets === 0 ? 'dim' : ''}`}>
-              <div className="strat-main">
-                <div className="strat-title">
-                  <b>{r.meta.name}</b>
-                  <span className="strat-stars">{'★'.repeat(r.meta.star)}</span>
-                  <span className={`pill ${r.markets ? 'good' : ''}`}>
-                    마켓 {r.markets}
-                    {r.open ? ` · 진행 ${r.open}건` : ''}
-                  </span>
-                </div>
-                <div className="strat-desc">{r.meta.desc}</div>
-                <div className="strat-bench">
-                  <span className="bench-tag">주식 백테스트</span>
-                  <b className={r.meta.bench.exp > 0 ? 'up' : 'down'}>승률 {r.meta.bench.winRate.toFixed(1)}%</b>
-                  <span>
-                    {r.meta.targetR.toFixed(1)}R 목표 · {r.meta.tfFilter === 'both' ? '1H·4H' : r.meta.tfFilter} ·{' '}
-                    {r.meta.sideFilter === 'both' ? '롱·숏' : r.meta.sideFilter === 'long' ? '롱 전용' : '숏 전용'}
-                    {r.meta.sessionOnly ? ' · 미국장 한정' : ''} · 1건 기대값 {r.meta.bench.exp.toFixed(2)}R · PF{' '}
-                    {r.meta.bench.pf.toFixed(2)} · 표본 {r.meta.bench.n}건
-                  </span>
-                  <span className="bench-origin">{r.meta.origin}</span>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <p className="table-note">
-          주식 선물은 비트겟 USDT-M RWA 계약 중 미국 대형주·ETF 입니다. 코인 로직을 그대로 쓰면 변동폭·유동성
-          시간대가 달라 승률이 낮아서(실측 35.8%), 주식 캔들로 목표 R·세션·방향을 다시 고른 뒤 채택했습니다.
-          채택 기준은 표본 {STOCK_BENCH_GATE.minN}건 이상 · 승률 {STOCK_BENCH_GATE.minWinRate}% · 기대값{' '}
-          {STOCK_BENCH_GATE.minExp}R 이상, 최소 손익비는 승률 우선 {STOCK_MIN_RR.toFixed(1)}R 입니다. 주식 시그널은
-          시그널·시황 전용이며 자동매매·푸시 알림은 코인만 대상입니다.
-        </p>
       </section>
 
       <section className="panel">
@@ -291,13 +225,9 @@ export function EngineTab({ state, swapLog, leverage, onRescan, onClearLog }: Pr
                     {s.base} <i>{tfLabel(s.tf)}</i>
                   </span>
                   <span className="swap-path">
-                    <span className="from">
-                      {STRATEGY_BY_ID[s.fromId]?.short ?? STOCK_STRATEGY_BY_ID[s.fromId]?.short ?? s.fromId}
-                    </span>
+                    <span className="from">{STRATEGY_BY_ID[s.fromId]?.short ?? s.fromId}</span>
                     <span className="arrow">→</span>
-                    <span className="to">
-                      {STRATEGY_BY_ID[s.toId]?.short ?? STOCK_STRATEGY_BY_ID[s.toId]?.short ?? s.toId}
-                    </span>
+                    <span className="to">{STRATEGY_BY_ID[s.toId]?.short ?? s.toId}</span>
                   </span>
                 </div>
                 <div className="swap-reason">{s.reason}</div>

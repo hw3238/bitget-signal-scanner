@@ -13,7 +13,6 @@
  *   2) 스캔 목록에 없으면(유니버스 밖) 감시 목록 + 실시간 시세 + 캔들 캐시로 카드를 **복원**한다.
  *   3) 감시 카드는 목록 **맨 위**에 둔다 — 페이지 나눔(12건)에 가려지지 않게.
  *   4) 사용자가 직접 좁힌 범위(자산 필터 · 타임프레임 · 검색어)는 감시 시그널에도 그대로 적용한다.
- *      '주식선물만' 보는데 코인 감시 카드가 끼어들면 그건 필터를 무시한 것이다.
  *
  * 순수 함수만 두어 `scripts/scanner-armed-check.ts` 가 그대로 검증한다.
  */
@@ -53,10 +52,8 @@ export interface ScannerFilter {
   onlyOpen: boolean;
   asset: AssetClass | 'all';
   tf: TF | 'all';
-  /** 코인 최소 손익비 */
+  /** 최소 손익비 */
   minRR: number;
-  /** 주식선물 최소 손익비 */
-  stockMinRR: number;
   /** 검색어 — 소문자, 공백 분리(AND) */
   terms: string[];
 }
@@ -198,8 +195,7 @@ export function scanRowsOf(
     const armed = armedKeys.has(favoriteKey(signal));
     if (!armed) {
       if (filter.onlyOpen && signal.state !== 'open') continue;
-      const floor = signal.asset === 'stock' ? filter.stockMinRR : filter.minRR;
-      if (signal.rr < floor - 1e-9) continue;
+      if (signal.rr < filter.minRR - 1e-9) continue;
     }
     rows.push({ signal, armed, reconstructed: false });
   }

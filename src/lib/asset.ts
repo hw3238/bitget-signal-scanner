@@ -1,8 +1,8 @@
 import type { AssetClass } from '../engine/types';
 
 export function assetLabel(asset: AssetClass): string {
-  // 비트겟 USDT-M 주식 선물(RWA) — 코인과 분리해 표기한다(v1.6.3 복원).
-  if (asset === 'stock') return '주식선물';
+  // 'stock' 은 Propr 5K 터보의 주식 자산군 표기에만 남아 있다(비트겟 주식 선물은 v1.6.1에서 제거).
+  if (asset === 'stock') return '주식';
   if (asset === 'fx') return 'FX·금';
   return '코인';
 }

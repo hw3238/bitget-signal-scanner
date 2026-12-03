@@ -54,8 +54,6 @@ interface Props {
   autoArmed?: boolean;
   /** 스캔 유니버스 밖이라 감시 목록・실시간 시세로 복원한 카드 */
   armedRestored?: boolean;
-  /** 자동매매 허용 종목이 주식 선물을 포함하는가('all'·'stocks') — 원클릭 주문 가능 여부 */
-  stockAutoTradable?: boolean;
 }
 
 export function SignalCard({
@@ -78,7 +76,6 @@ export function SignalCard({
   quickOrderBusy = false,
   autoArmed = false,
   armedRestored = false,
-  stockAutoTradable = false,
 }: Props) {
   const { entry, target, stop, eq, price } = signal;
   const dir = signal.side === 'long' ? 1 : -1;
@@ -363,12 +360,7 @@ export function SignalCard({
       )}
 
       <div className="card-actions">
-        {signal.asset === 'stock' && signal.state === 'open' && !stockAutoTradable && (
-          <span className="stock-only-note" data-stock-signal-note>
-            📈 주식선물 시그널 전용 — 자동매매 허용 종목을 '코인+주식' 또는 '주식선물'로 바꾸면 주문할 수 있습니다
-          </span>
-        )}
-        {onQuickOrder && (signal.asset === 'crypto' || stockAutoTradable) && signal.state === 'open' && plan?.valid && (
+        {onQuickOrder && signal.state === 'open' && plan?.valid && (
           <button
             type="button"
             className={`quick-order-btn ${quickOrderMode === 'live' ? 'live' : ''} ${quickOrderBusy ? 'busy' : ''}`}

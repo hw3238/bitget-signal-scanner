@@ -92,11 +92,10 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
         };
       })
       .filter((t) => t.quoteVolume > 150_000 && Number.isFinite(t.change24h))
-      // 코인과 주식 선물만 시황에 그린다(FX·금·지수 RWA 는 계약 목록에서 이미 빠졌다).
-      .filter((t) => t.asset === 'crypto' || t.asset === 'stock');
+      // 주식 선물(v1.6.1에서 제거)은 시장 목록에도 넣지 않는다.
+      .filter((t) => t.asset === 'crypto');
 
-    const cryptos = rows.filter((r) => r.asset === 'crypto');
-    const stocks = rows.filter((r) => r.asset === 'stock');
+    const cryptos = rows;
 
     const summary = (list: Row[]) => {
       const up = list.filter((r) => r.change24h > 0).length;
@@ -127,17 +126,8 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
       count: list.length,
     });
 
-    const stockView = view(stocks);
     return {
       crypto: view(cryptos),
-      stock: {
-        ...stockView,
-        // 주식은 펀딩·OI 가 없어 변동률·거래대금 중심으로 보여준다(이름 있는 대표주 고정).
-        movers: [...stocks].sort((a, b) => Math.abs(b.change24h) - Math.abs(a.change24h)).slice(0, 8),
-        leaders: (['NVDAUSDT', 'TSLAUSDT', 'MSTRUSDT', 'AAPLUSDT', 'QQQUSDT', 'SPYUSDT'] as const)
-          .map((sym) => stocks.find((r) => r.symbol === sym))
-          .filter((r): r is Row => !!r),
-      },
       longSqueeze: liquid(cryptos).filter((r) => r.fundingRate >= SQUEEZE_RATE).length,
       shortSqueeze: liquid(cryptos).filter((r) => r.fundingRate <= -SQUEEZE_RATE).length,
       majors: (['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT'] as const)
@@ -156,7 +146,6 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
       })
     : '-';
 
-  const stockView = data.stock;
   const briefData: MarketBriefData = useMemo(
     () => ({
       at: state.tickersAt || Date.now(),
@@ -220,7 +209,7 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
           <div>
             <div className="summary-title">시황 · {EXCHANGES[exchange].marketLine}</div>
             <div className="summary-sub">
-              코인 {view.count}종목 · 주식선물 {stockView.count}종목 · 티커 갱신 {refreshed}{' '}
+              코인 {view.count}종목 · 티커 갱신 {refreshed}{' '}
               KST · {marketSourceLabel(state.source)}
             </div>
           </div>
@@ -326,48 +315,10 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
         </p>
       </section>
 
-      {stockView.count > 0 && (
-        <section className="panel stock-board" data-stock-board>
-          <header className="panel-head">
-            <h3>📈 주식 선물 시황</h3>
-            <span className="panel-note">
-              {stockView.summary.up}▲ · {stockView.summary.down}▼ · 24h 거래대금 {fmtVolume(stockView.summary.volume)} USDT
-            </span>
-          </header>
-          <ul className="mv-list">
-            {[...stockView.leaders, ...stockView.movers.filter((m) => !stockView.leaders.some((l) => l.symbol === m.symbol))].slice(0, 10).map((r) => {
-              const sig = state.signals.find((s) => s.symbol === r.symbol && s.asset === 'stock');
-              return (
-                <li key={`stock-${r.symbol}`}>
-                  <div className="mv-sym">
-                    <span className="mv-base">{r.label}</span>
-                    <span className="mv-vol">{fmtVolume(r.quoteVolume)}</span>
-                  </div>
-                  <div className="mv-price">{fmtPrice(r.last, r.decimals)}</div>
-                  <span className={`mv-change ${r.change24h >= 0 ? 'up' : 'down'}`}>{fmtPct(r.change24h, 2)}</span>
-                  {sig ? (
-                    <span className={`stock-signal-badge ${sig.side}`} title={`${sig.strategyShort} · 승률 ${sig.winRate.toFixed(0)}% · ${sig.rr.toFixed(1)}R`}>
-                      {sig.side === 'long' ? '롱' : '숏'} 시그널
-                    </span>
-                  ) : (
-                    <span className="mv-funding">—</span>
-                  )}
-                </li>
-              );
-            })}
-            {stockView.count === 0 && <li className="mv-empty">주식 선물 시세가 없습니다.</li>}
-          </ul>
-          <p className="panel-note">
-            비트겟 USDT-M 주식 선물(RWA · 미국 대형주·ETF 중심, 거래대금 $150K 이상)입니다. 시그널은 거래대금
-            상위 36종목을 승률 우선 1.2~1.5R 목표로 별도 전략(주식 눌림·SuperTrend·전일 레인지 돌파·RSI2 회귀)이 계산합니다.
-          </p>
-        </section>
-      )}
-
       <div className="panel-grid">
-        {list('코인 상승 TOP', view.gainers, 'up')}
-        {list('코인 하락 TOP', view.losers, 'down')}
-        {list('코인 거래대금 TOP', view.volume, 'flat')}
+        {list('상승 TOP', view.gainers, 'up')}
+        {list('하락 TOP', view.losers, 'down')}
+        {list('거래대금 TOP', view.volume, 'flat')}
         {list('펀딩비 극단', view.funding, 'flat')}
       </div>
 
