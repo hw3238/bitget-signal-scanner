@@ -52,6 +52,8 @@ interface Props {
   armedPlans?: ArmedPlan[];
   /** 네이티브 서비스가 보고 있는 감시 건수 — 웹 목록과 다를 때 참고 표시 */
   armedNativeCount?: number;
+  /** 자동매매 허용 종목이 주식 선물을 포함하는가 — 원클릭 주문 가능 여부 */
+  stockAutoTradable?: boolean;
 }
 
 type AssetFilter = 'crypto' | 'stock' | 'all';
@@ -89,6 +91,7 @@ export function ScannerTab({
   quickOrderSymbol,
   armedPlans = [],
   armedNativeCount = 0,
+  stockAutoTradable = false,
 }: Props) {
   const [asset, setAsset] = useState<AssetFilter>('all');
   const [tf, setTf] = useState<TfFilter>('all');
@@ -503,6 +506,7 @@ export function ScannerTab({
             stale={row.stale}
             autoArmed={row.armed}
             armedRestored={row.reconstructed}
+            stockAutoTradable={stockAutoTradable}
             onQuickOrder={onQuickOrder}
             quickOrderMode={quickOrderMode}
             quickOrderBusy={!!quickOrderSymbol && quickOrderSymbol === row.signal.symbol}

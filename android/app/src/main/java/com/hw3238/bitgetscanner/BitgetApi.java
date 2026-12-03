@@ -950,6 +950,151 @@ public final class BitgetApi {
         }
     }
 
+    /* ------------------------------------------------------------------ *
+     * 🛡 반익절 뒤 본절 스탑로스 (v1.6.4)
+     *
+     * 50% 반익절이 체결되면 남은 절반의 손절을 **본절가(진입가)** 로 거래소에 실제로 옮긴다.
+     *   1) `orders-plan-pending?planType=profit_loss` 로 이 포지션의 SL 계획 주문을 찾고
+     *   2) `modify-tpsl-order` 로 트리거만 바꾼다(가장 깔끔한 길).
+     *   3) 수정이 안 되면(수량형 loss_plan·구계좌) `place-tpsl-order`(pos_loss)로 본절 SL를 **먼저** 등록하고
+     *      옛 SL는 그 뒤에 취소한다 — 취소가 먼저 성공하고 등록이 실패하면 무방비가 되기 때문.
+     * 실패해도 반익절은 이미 끝난 상태이므로 예외를 던지지 않고 결과로 알린다(서비스가 로그만 남긴다).
+     * ------------------------------------------------------------------ */
+
+    /** 본절 SL 재설정 결과 */
+    public static final class BreakevenResult {
+        public final boolean ok;
+        /** 'modify' 기존 SL 수정 · 'place' 새 SL 등록 · 'already' 이미 본절 이상 · 'none' 실패 */
+        public final String via;
+        public final String trigger;
+        public final String orderId;
+        public final String message;
+
+        BreakevenResult(boolean ok, String via, String trigger, String orderId, String message) {
+            this.ok = ok;
+            this.via = via;
+            this.trigger = trigger == null ? "" : trigger;
+            this.orderId = orderId == null ? "" : orderId;
+            this.message = message == null ? "" : message;
+        }
+    }
+
+    /** 손익절 계획 주문(TP/SL) 목록 — planType=profit_loss 는 pos_profit·pos_loss·profit_plan·loss_plan·moving_plan 을 모두 포함한다 */
+    public static JSONArray pendingTpslOrders(Keys keys, String symbol) throws Exception {
+        StringBuilder path = new StringBuilder("/api/v2/mix/order/orders-plan-pending")
+                .append("?planType=profit_loss&productType=").append(PRODUCT)
+                .append("&marginCoin=").append(MARGIN_COIN);
+        if (symbol != null && !symbol.isEmpty()) path.append("&symbol=").append(symbol);
+        Object data = request(keys, "GET", path.toString(), null);
+        if (data instanceof JSONObject) {
+            JSONArray list = ((JSONObject) data).optJSONArray("entrustedList");
+            if (list != null) return list;
+        }
+        return new JSONArray();
+    }
+
+    /** 이 포지션의 손절 계획 주문 — 헤지/단방향 규칙은 `BreakevenRule.matchesPosition` 과 같다 */
+    private static JSONObject findStopLossPlan(Keys keys, String symbol, String holdSide, boolean hedge) {
+        try {
+            JSONArray list = pendingTpslOrders(keys, symbol);
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject p = list.optJSONObject(i);
+                if (p == null) continue;
+                if (!BreakevenRule.isStopLossPlan(p.optString("planType", ""))) continue;
+                if (!BreakevenRule.matchesPosition(p.optString("posSide", ""), holdSide, hedge)) continue;
+                return p;
+            }
+        } catch (Exception ignored) {
+            // 조회 실패 — 아래에서 새 SL 등록을 시도한다(등록된 SL 이 있으면 더 가까운 쪽이 먼저 걸린다).
+        }
+        return null;
+    }
+
+    /**
+     * 이 포지션의 손절을 본절가로 옮긴다.
+     * @param holdSide `long` / `short`
+     * @param entry    진입가(본절 기준) — 포지션 openPriceAvg 를 넣는다
+     */
+    public static BreakevenResult moveStopToBreakeven(
+            Keys keys, String symbol, String holdSide, double entry, String posMode) {
+        boolean hedge = "hedge_mode".equals(posMode);
+        boolean longSide = !"short".equalsIgnoreCase(holdSide == null ? "" : holdSide);
+        int[] tick = contractTick(symbol);
+        int place = tick == null ? 8 : tick[0];
+        int step = tick == null ? 1 : tick[1];
+        String trigger = BreakevenRule.triggerPrice(longSide, entry, place, step);
+        if (trigger.isEmpty()) {
+            return new BreakevenResult(false, "none", "", "", "본절가를 계산하지 못했습니다.");
+        }
+
+        JSONObject existing = findStopLossPlan(keys, symbol, holdSide, hedge);
+        if (existing != null) {
+            double current = num(existing.optString("triggerPrice", "0"));
+            String existingId = existing.optString("orderId", existing.optString("clientOid", ""));
+            if (!BreakevenRule.worthMoving(longSide, current, entry)) {
+                return new BreakevenResult(true, "already", existing.optString("triggerPrice", ""), existingId, "");
+            }
+            // 1) 기존 손절 주문의 트리거만 바꾼다 — 포지션 TP/SL 이면 size 는 빈 문자열이다.
+            if (!existingId.isEmpty()) {
+                try {
+                    JSONObject body = new JSONObject();
+                    body.put("marginCoin", MARGIN_COIN);
+                    body.put("productType", PRODUCT);
+                    body.put("symbol", symbol);
+                    body.put("orderId", existingId);
+                    body.put("size", "");
+                    body.put("triggerPrice", trigger);
+                    body.put("triggerType", "mark_price");
+                    body.put("executePrice", "0");
+                    Object res = request(keys, "POST", "/api/v2/mix/order/modify-tpsl-order", body);
+                    String oid = res instanceof JSONObject ? ((JSONObject) res).optString("orderId", existingId) : existingId;
+                    return new BreakevenResult(true, "modify", trigger, oid, "");
+                } catch (Exception ignored) {
+                    // 수정 미지원(수량형 loss_plan 등) — 아래에서 새 SL 등록 후 옛 SL 취소.
+                }
+            }
+        }
+
+        // 2) 본절 포지션 손절(pos_loss)을 먼저 등록한다.
+        try {
+            JSONObject body = new JSONObject();
+            body.put("marginCoin", MARGIN_COIN);
+            body.put("productType", PRODUCT);
+            body.put("symbol", symbol);
+            body.put("planType", "pos_loss");
+            body.put("triggerPrice", trigger);
+            body.put("triggerType", "mark_price");
+            body.put("executePrice", "0");
+            // 문서 규칙: 헤지 = long/short, 단방향 = buy/sell
+            body.put("holdSide", hedge ? (longSide ? "long" : "short") : (longSide ? "buy" : "sell"));
+            Object res = request(keys, "POST", "/api/v2/mix/order/place-tpsl-order", body);
+            String oid = res instanceof JSONObject ? ((JSONObject) res).optString("orderId", "") : "";
+            // 새 SL 이 실제로 걸린 뒤에만 옛 SL 를 취소한다(무방비 구간을 만들지 않는다).
+            if (existing != null) {
+                cancelPlanOrder(keys, symbol, existing.optString("orderId", existing.optString("clientOid", "")));
+            }
+            return new BreakevenResult(true, "place", trigger, oid, "");
+        } catch (Exception e) {
+            String reason = e instanceof ApiException ? ((ApiException) e).friendly() : String.valueOf(e.getMessage());
+            return new BreakevenResult(false, "none", trigger, "", reason);
+        }
+    }
+
+    /** 계획 주문 취소 — 실패해도 예외를 던지지 않는다(본절 SL 은 그대로 살아 있다) */
+    private static void cancelPlanOrder(Keys keys, String symbol, String orderId) {
+        if (orderId == null || orderId.isEmpty()) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("marginCoin", MARGIN_COIN);
+            body.put("productType", PRODUCT);
+            body.put("symbol", symbol);
+            body.put("orderId", orderId);
+            request(keys, "POST", "/api/v2/mix/order/cancel-plan-order", body);
+        } catch (Exception ignored) {
+            // 옛 SL 이 남아도 새 본절 SL 이 더 가까워 먼저 걸린다 — 위험은 제한적이다.
+        }
+    }
+
     /** 실제 전송 — 계정 모드별 엔드포인트 선택과 40084/40085 폴백 */
     private static JSONObject sendOrder(Keys keys, JSONObject params) throws Exception {
         String mode = accountMode(keys);

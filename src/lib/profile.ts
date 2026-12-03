@@ -9,9 +9,11 @@ import type { Signal } from '../engine/types';
  * 만으로 유동적으로 계산된다. 사용자가 고르는 것은 '매매 스타일'이 아니라
  * 실제 숫자(1회 리스크 · 레버리지 상한 · 포지션 수 …)뿐이다.
  *
- *  · 고정 상한은 없다 — 유일한 선은 **청산 안전마진**(floor(80 / 손절폭))과
+ *  · 고정 상한은 없다 — 유일한 선은 **손절 도달 손실 상한**(`floor(40 / 손절폭)`, 즉 손절 시 시드 손실 ≲40%)과
  *    **거래소 종목 최대 배율**이다. 그 안에서 잔고 구간이 클수록 슬리피지·주문 충격을 줄이려
  *    단계적으로 낮춘다(소액은 최소 주문금액을 채우도록 높게).
+ *  · v1.6.4 — 예전에는 80을 기준으로 썼으나(손절 도달 손실폭 60~80%), 사용자 요청으로 **40%** 로 낮췄다.
+ *    청산 안전마진도 함께 뒤로 밀려(청산까지 남는 거리 = 약 2.5×손절폭) 더 안전하다.
  *  · 자동매매도 같은 값을 그대로 쓴다(`maxLeverage: 0 = 상한 없음 · 유동`).
  */
 
@@ -121,8 +123,15 @@ export function balanceTierMeta(tier: BalanceTier | null): BalanceTierMeta | nul
 /** 레버리지를 모를 때의 안전 상한 — 거래소 최대 배율(maxLever)을 모르면 이 값을 넘지 않는다 */
 export const SAFETY_MAX_LEVERAGE = 100;
 
-/** 청산 안전마진 배수 — floor(80 / 손절폭) 이 배율을 넘으면 청산선이 손절가에 너무 가깝다 */
-export const SAFE_STOP_MULTIPLE = 80;
+/**
+ * 손절 도달 시 시드 손실 상한(%) — 추천 배율은 이 손실폭을 넘지 않는다(v1.6.4: 80 → 40).
+ *  · `안전 배율 = floor(손실상한 / 손절폭)` 이므로 2.5% 손절이면 16x → 손절 시 -40%.
+ *  · 이 값은 동시에 청산 안전마진이다 — 청산까지 남는 거리(100/배율 ≈ 6%)가 손절폭의 2.5배다.
+ */
+export const STOP_LOSS_BUDGET_PCT = 40;
+
+/** 청산 안전마진 기준값 — v1.6.4 부터 `STOP_LOSS_BUDGET_PCT` 와 같은 값(호환 유지) */
+export const SAFE_STOP_MULTIPLE = STOP_LOSS_BUDGET_PCT;
 
 /** 거래소 종목 최대 배율(계약 스펙) — 모르면 안전 상한 100x */
 export function exchangeLeverageCap(maxLever?: number | null): number {
@@ -136,9 +145,9 @@ export interface Recommendation {
   stopPct: number;
   /** 청산까지 남는 여유(%) — 100 / leverage */
   liquidationPct: number;
-  /** 이 배율에서 손절가 도달 시 시드 손실 비율(%) */
+  /** 이 배율에서 손절가 도달 시 시드 손실 비율(%) — 기본 40% 이내 */
   stopLossPct: number;
-  /** 청산 안전마진 — floor(80 / 손절폭). 이 배율은 절대 넘지 않는다 */
+  /** 손절 손실 상한 — floor(손실상한 / 손절폭). 이 배율은 절대 넘지 않는다 */
   safeMax: number;
   /** 추천에 반영한 계좌 총 자산(없으면 null) */
   equity: number | null;
@@ -157,8 +166,8 @@ export interface Recommendation {
 /**
  * COTA 추천 레버리지 — 잔고·손절 폭·시그널 품질·거래소 최대 배율만 쓴다.
  *  · 손절 폭이 좁을수록, 승률·손익비가 좋을수록 높아진다.
- *  · 청산 안전마진 `floor(80 / 손절폭)` 을 절대 넘지 않는다 — 청산선이 손절가보다 항상 뒤에 있다.
- *  · 잔고 구간은 그 안전마진에 계수(소액 1 · 표준 0.85 · 중형 0.7 · 대형 0.55)를 곱한다.
+ *  · **손절 도달 시 시드 손실 상한**(기본 40%)을 절대 넘지 않는다 — 예전에는 80%까지 허용했다(v1.6.4 조정).
+ *  · 잔고 구간은 그 상한에 계수(소액 1 · 표준 0.85 · 중형 0.7 · 대형 0.55)를 곱한다.
  *    소액은 최소 주문금액($5)을 채우도록 높게, 대형은 주문 충격·슬리피지를 줄이도록 낮게.
  */
 export function recommendLeverage(
@@ -175,7 +184,7 @@ export function recommendLeverage(
   const quality = Math.min(1.15, Math.max(0.85, 1 + (winRate - 55) / 60 + (rr - 1.5) / 9));
 
   const exchangeCap = exchangeLeverageCap(maxLever);
-  // 청산 안전마진 — floor(80 / 손절폭). 최소 2x, 거래소 최대 배율·안전 상한은 넘지 않는다.
+  // 손절 손실 상한 — floor(40 / 손절폭). 최소 2x, 거래소 최대 배율·안전 상한은 넘지 않는다.
   const safeMax = Math.max(2, Math.floor(SAFE_STOP_MULTIPLE / stopPct));
   const tier = balanceTierOf(equity);
   const meta = balanceTierMeta(tier);
@@ -187,8 +196,8 @@ export function recommendLeverage(
   const hasEquity = tier != null && Number.isFinite(equityValue) && equityValue > 0;
   const tierLabel = hasEquity && meta ? `${meta.label} · $${Math.round(equityValue).toLocaleString('en-US')}` : null;
   const note = hasEquity && meta
-    ? `${meta.label} $${Math.round(equityValue).toLocaleString('en-US')} · ${meta.note} → ${leverage}x (청산 안전마진 ${safeMax}x · 거래소 최대 ${exchangeCap}x)`
-    : `잔고 미확인 · 청산 안전마진 ${safeMax}x · 거래소 최대 ${exchangeCap}x 이내 → ${leverage}x`;
+    ? `${meta.label} $${Math.round(equityValue).toLocaleString('en-US')} · ${meta.note} → ${leverage}x (손절 손실 상한 ${STOP_LOSS_BUDGET_PCT}% · 최대 ${safeMax}x · 거래소 최대 ${exchangeCap}x)`
+    : `잔고 미확인 · 손절 손실 상한 ${STOP_LOSS_BUDGET_PCT}% · 최대 ${safeMax}x · 거래소 최대 ${exchangeCap}x 이내 → ${leverage}x`;
 
   return {
     leverage,

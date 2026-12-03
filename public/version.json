@@ -3,5 +3,5 @@
   "versionName": "1.6.4",
   "apk": "https://github.com/hw3238/bitget-signal-scanner/releases/latest/download/bitget-crt-scanner.apk",
   "web": "https://hw3238.github.io/bitget-signal-scanner/",
-  "notes": "자동매매 감시 시그널은 스캐너 필터와 무관하게 항상 표시(🤖 배지) · 유니버스 밖에서도 감시 목록으로 복원"
+  "notes": "감시 시그널 무조건 노출(🤖) · 주식선물 자동매매 허용 종목 · 반익절 뒤 본절 스탑로스 · 기본 손절폭 축소"
 }

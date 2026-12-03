@@ -202,7 +202,16 @@ const run = async () => {
     };
   });
 
-  check('카드 로고 이미지 로드', logos.loaded > 0, `${logos.loaded}/${logos.total}건 로드 · 내장 아이콘 ${logos.bundled}건`);
+  // v1.6.3 주식 선물 복원 뒤로는 지금 화면에 코인 카드가 하나도 없을 수 있다(주식선물은 글자 아바타).
+  //  · 코인 카드가 있으면 그중 이미지가 실제로 로드됐는지 보고, 없으면 아바타 폴백이 정상인지만 본다.
+  const coinCards = logos.rows.filter((r) => r.asset === '코인');
+  check(
+    '카드 로고 이미지 로드',
+    coinCards.length ? coinCards.some((r) => r.loaded) : logos.rows.length > 0 && logos.avatar.length === logos.rows.length,
+    coinCards.length
+      ? `${coinCards.filter((r) => r.loaded).length}/${coinCards.length}건 로드 · 내장 아이콘 ${logos.bundled}건`
+      : `코인 카드 0건 — 주식선물 아바타 ${logos.avatar.length}/${logos.total}건`,
+  );
   check('깨진 로고 이미지 0건', logos.broken === 0 && logos.pending === 0, `broken=${logos.broken} pending=${logos.pending}`);
   check('로고 img 대체텍스트(깨진 아이콘 alt) 0건', logos.altExposed === 0, `alt 노출 ${logos.altExposed}건`);
   const sentTimes = await page.evaluate(() =>

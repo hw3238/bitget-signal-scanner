@@ -355,7 +355,11 @@ const run = async () => {
       symbols: [...document.querySelectorAll('.surge-card')].map((c) => c.getAttribute('data-symbol')),
       orderBtns: document.querySelectorAll('[data-order]').length,
       orderHint: (document.querySelector('[data-order-hint]')?.textContent ?? '').trim(),
-      note: (document.querySelector('.surge-tab .feed-note')?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
+      // 거래대금 상위 200개 초과 안내(data-surge-overflow)가 먼저 잡히지 않게 각주만 고른다.
+      note: ([...document.querySelectorAll('.surge-tab .feed-note')].find((n) => !n.hasAttribute('data-surge-overflow'))?.textContent ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80),
     }));
   };
   const surgeBitget = await openSurge();

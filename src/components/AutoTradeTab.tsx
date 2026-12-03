@@ -60,6 +60,8 @@ const LEVERAGE_CAP_CHOICES = [0, 5, 10, 25, 50, 100] as const;
 /** 허용 종목 선택별 하단 설명 */
 const SYMBOL_SCOPE_HINT = {
   crypto: '모든 비트겟 코인 선물',
+  all: '코인 선물 + 주식 선물(RWA) — 금·지수·FX 는 제외',
+  stocks: '주식 선물(RWA)만 — 코인 시그널은 진입하지 않습니다',
   majors: `${MAJOR_SYMBOLS.map((s) => SYMBOL_LABEL[s] ?? s).join(' · ')} 4종만`,
 } as const;
 
@@ -680,6 +682,22 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
               </button>
               <button
                 type="button"
+                className={draft.symbols === 'all' ? 'on' : ''}
+                onClick={() => setDraft((prev) => ({ ...prev, symbols: 'all' }))}
+                data-auto-symbols="all"
+              >
+                코인+주식
+              </button>
+              <button
+                type="button"
+                className={draft.symbols === 'stocks' ? 'on' : ''}
+                onClick={() => setDraft((prev) => ({ ...prev, symbols: 'stocks' }))}
+                data-auto-symbols="stocks"
+              >
+                주식선물만
+              </button>
+              <button
+                type="button"
                 className={draft.symbols === 'majors' ? 'on' : ''}
                 onClick={() => setDraft((prev) => ({ ...prev, symbols: 'majors' }))}
                 data-auto-symbols="majors"
@@ -737,7 +755,7 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
             </div>
             <em>
               {draft.partialTp
-                ? '목표가 50% 또는 +1.0R 도달 시 보유의 50%를 시장가 분할 익절 · 남은 절반은 본절 보호 강화'
+                ? '목표가 50% 또는 +1.0R 도달 시 보유의 50%를 시장가 분할 익절 · 남은 절반은 거래소 손절을 본절가로 이동'
                 : '분할 익절 없이 목표가까지 전량을 들고 갑니다'}
             </em>
           </div>

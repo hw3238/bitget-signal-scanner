@@ -69,6 +69,7 @@ import {
   signalReadyAt,
   statusBadge,
   symbolAllowed,
+  symbolScopeReason,
   todayFillCount,
   tickSizeOf,
   toArmedPlan,
@@ -188,16 +189,17 @@ check(
 check('포지션 수는 정수로', normalizeConfig({ maxPositions: 2.7 }).maxPositions === 3);
 check('잘못된 mode 는 demo 로', normalizeConfig({ mode: 'x' as never }).mode === 'demo');
 check('허용 종목: 저장된 majors 는 그대로, 미지정은 crypto', normalizeConfig({ symbols: 'majors' }).symbols === 'majors' && normalizeConfig({}).symbols === 'crypto' && normalizeConfig({ symbols: 'nope' as never }).symbols === 'crypto');
-// v1.6.1 — 주식 선물 제거. 예전 저장본의 'all'(주식선물 포함)은 코인으로 안전하게 되돌린다.
+// v1.6.4 — 자동매매 허용 종목에 주식 선물 복귀. 'all'(코인+주식)·'stocks'(주식선물만)을 그대로 살린다.
 check(
-  '허용 종목: 예전 all(주식선물 포함) 저장본은 crypto 로 폴백',
-  normalizeConfig({ symbols: 'all' as never }).symbols === 'crypto',
+  '허용 종목: all·stocks 저장본을 그대로 유지',
+  normalizeConfig({ symbols: 'all' }).symbols === 'all' && normalizeConfig({ symbols: 'stocks' }).symbols === 'stocks',
 );
 
 /* v1.5.5 재배포 — 허용 종목 기본값 '전체 코인' (주식선물·FX 제외) */
 const cryptoCfg = normalizeConfig({ ...cfg, symbols: 'crypto' });
 const majorsCfg = normalizeConfig({ ...cfg, symbols: 'majors' });
-const legacyAllCfg = normalizeConfig({ ...cfg, symbols: 'all' as never });
+const allCfg = normalizeConfig({ ...cfg, symbols: 'all' });
+const stocksCfg = normalizeConfig({ ...cfg, symbols: 'stocks' });
 check(
   '허용 종목(crypto): 알트 코인도 통과',
   symbolAllowed(cryptoCfg, 'BTCUSDT') && symbolAllowed(cryptoCfg, 'DOGEUSDT') && symbolAllowed(cryptoCfg, 'PEPEUSDT'),
@@ -215,9 +217,19 @@ check(
   MAJOR_SYMBOLS.every((s) => symbolAllowed(majorsCfg, s)) && !symbolAllowed(majorsCfg, 'DOGEUSDT') && !symbolAllowed(majorsCfg, 'TSLAUSDT'),
 );
 check(
-  '허용 종목(예전 all): 주식선물·FX 는 여전히 제외',
-  !symbolAllowed(legacyAllCfg, 'TSLAUSDT') && !symbolAllowed(legacyAllCfg, 'XAUUSDT') && symbolAllowed(legacyAllCfg, 'DOGEUSDT'),
+  '허용 종목(all): 코인과 주식선물 모두 허용 · FX 는 제외',
+  symbolAllowed(allCfg, 'DOGEUSDT') && symbolAllowed(allCfg, 'TSLAUSDT') && symbolAllowed(allCfg, 'NVDAUSDT') && !symbolAllowed(allCfg, 'XAUUSDT'),
 );
+check(
+  '허용 종목(stocks): 주식선물만 — 코인 거부',
+  symbolAllowed(stocksCfg, 'TSLAUSDT') && symbolAllowed(stocksCfg, 'MSTRUSDT') && !symbolAllowed(stocksCfg, 'BTCUSDT') && !symbolAllowed(stocksCfg, 'XAUUSDT'),
+);
+check(
+  '허용 종목(crypto): 주식선물 사유에 바꾸는 방법이 들어간다',
+  /허용 종목을 '코인\+주식' 또는 '주식선물'로 바꾸면/.test(symbolScopeReason(cryptoCfg, 'TSLAUSDT')),
+  symbolScopeReason(cryptoCfg, 'TSLAUSDT'),
+);
+check('허용 종목(stocks): 코인 거부 사유', /주식선물/.test(symbolScopeReason(stocksCfg, 'BTCUSDT')), symbolScopeReason(stocksCfg, 'BTCUSDT'));
 check('코인 판정: 스캐너 분류와 같은 규칙', isCryptoSymbol('BTCUSDT') && !isCryptoSymbol('TSLAUSDT') && !isCryptoSymbol('XAUUSDT') && !isCryptoSymbol(''));
 check('메이저 판정', isMajorSymbol('btcusdt') && !isMajorSymbol('DOGEUSDT'));
 
@@ -378,15 +390,21 @@ const altCrypto = genie({ config: { ...on, symbols: 'crypto' }, signal: { symbol
 check('게이트: 전체 코인이면 알트 코인 통과', altCrypto.allowed, altCrypto.reason);
 const stockCrypto = genie({ config: { ...on, symbols: 'crypto' }, signal: { symbol: 'TSLAUSDT', base: 'TSLA' } });
 check(
-  '게이트: 전체 코인 · 주식선물은 시그널 전용 사유로 거부',
-  stockCrypto.code === 'symbol' && /주식 선물 시그널 전용/.test(stockCrypto.reason),
+  '게이트: 전체 코인 · 주식선물은 허용 종목을 바꾸면 된다고 안내하며 거부',
+  stockCrypto.code === 'symbol' && /주식 선물입니다/.test(stockCrypto.reason) && /바꾸면 자동매매됩니다/.test(stockCrypto.reason),
   stockCrypto.reason,
 );
 const majorReason = genie({ config: { ...on, symbols: 'majors' }, signal: { symbol: 'DOGEUSDT', base: 'DOGE' } });
 check('게이트: 메이저 4종 범위 사유 문구', /메이저 4종/.test(majorReason.reason), majorReason.reason);
 check(
-  '게이트: 예전 all 저장본이어도 주식선물은 거부(제거된 종목)',
-  !genie({ config: { ...on, symbols: 'all' as never }, signal: { symbol: 'TSLAUSDT', base: 'TSLA' } }).allowed,
+  '게이트: 허용 종목 all — 주식선물 자동 진입 통과',
+  genie({ config: { ...on, symbols: 'all' }, signal: { symbol: 'TSLAUSDT', base: 'TSLA', asset: 'stock', rr: 1.3 } }).allowed,
+  genie({ config: { ...on, symbols: 'all' }, signal: { symbol: 'TSLAUSDT', base: 'TSLA', asset: 'stock', rr: 1.3 } }).reason,
+);
+check(
+  '게이트: 허용 종목 stocks — 주식선물 통과 · 코인 거부',
+  genie({ config: { ...on, symbols: 'stocks' }, signal: { symbol: 'TSLAUSDT', base: 'TSLA', asset: 'stock', rr: 1.3 } }).allowed &&
+    !genie({ config: { ...on, symbols: 'stocks' }, signal: { symbol: 'BTCUSDT', base: 'BTC' } }).allowed,
 );
 check('게이트: 승률 미달 → winrate', genie({ config: { ...on, minWinRate: 70 }, signal: { winRate: 62 } }).code === 'winrate');
 // 전수 검증(표본 부족) 채택 신호는 승률이 낮게 표기된다 — 기대값이 확실한 기법은 승률 기준을 우회한다.
@@ -1470,20 +1488,21 @@ check(
   levSmall.leverage >= levBase.leverage && levMid.leverage < levBase.leverage && levLarge.leverage <= levMid.leverage,
   `${levSmall.leverage}/${levBase.leverage}/${levMid.leverage}/${levLarge.leverage}`,
 );
-check('추천: 어느 구간에서도 청산 안전마진을 넘지 않음', [levBase, levSmall, levMid, levLarge].every((r) => r.leverage <= r.safeMax));
-check('추천: 25x 고정 상한 없음(손절 3% · 소액은 25x 이상)', levSmall.leverage > 25, `${levSmall.leverage}x`);
-check('추천: 거래소 최대 배율 20x 로 제한', recommendLeverage(levSig, null, 20).leverage === 20);
+check('추천: 어느 구간에서도 손절 손실 상한 배율을 넘지 않음', [levBase, levSmall, levMid, levLarge].every((r) => r.leverage <= r.safeMax));
+// v1.6.4 — 손절 도달 손실폭을 60~80% → 40%로 낮췄다(손절 3% → 최대 13x).
+check('추천: 손절 3%면 손절 손실 40% 이내(13x 이하)', levSmall.leverage <= 13 && levSmall.stopLossPct <= 40.0001, `${levSmall.leverage}x · 손절 시 −${levSmall.stopLossPct.toFixed(1)}%`);
+check('추천: 거래소 최대 배율이 더 낮으면 그 값으로 제한', recommendLeverage(levSig, null, 5).leverage === 5);
 check('추천: 잔고 구간 라벨·반영 표시', levMid.tierLabel?.includes('중형 시드') === true && levBase.tier === null);
 check(
-  '청산 안전마진 = max(2, floor(80/손절폭))',
-  recommendLeverage({ entry: 100, stop: 95, target: 110, winRate: 55, rr: 2 }).safeMax === 16,
+  '손절 손실 상한 배율 = max(2, floor(40/손절폭))',
+  recommendLeverage({ entry: 100, stop: 95, target: 110, winRate: 55, rr: 2 }).safeMax === 8,
 );
 check(
   '손절 폭이 좁을수록 배율이 높다',
   recommendLeverage({ entry: 100, stop: 99, target: 103, winRate: 55, rr: 2 }).leverage >
     recommendLeverage({ entry: 100, stop: 94, target: 112, winRate: 55, rr: 2 }).leverage,
 );
-check('추천 사유 문구에 잔고 구간·안전마진이 남는다', /청산 안전마진/.test(levMid.note) && /중형 시드/.test(levMid.note), levMid.note);
+check('추천 사유 문구에 잔고 구간·손절 손실 상한이 남는다', /손절 손실 상한/.test(levMid.note) && /중형 시드/.test(levMid.note), levMid.note);
 
 /* ------------------------------------------------------------------ *
  * 15) v1.5.7 — ② 리스크·안전장치 초안 저장 (프리셋 없음)

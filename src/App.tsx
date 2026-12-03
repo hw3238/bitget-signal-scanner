@@ -477,6 +477,9 @@ export default function App() {
             quickOrderSymbol={autoTrade.busy?.startsWith('order:') ? autoTrade.busy.slice(6) : null}
             armedPlans={exchange === 'bitget' ? autoTrade.armedPlans : []}
             armedNativeCount={exchange === 'bitget' ? autoTrade.armedNativeCount : 0}
+            stockAutoTradable={
+              exchange === 'bitget' && (autoTrade.config.symbols === 'all' || autoTrade.config.symbols === 'stocks')
+            }
           />
         )}
         {tab === 'market' && (

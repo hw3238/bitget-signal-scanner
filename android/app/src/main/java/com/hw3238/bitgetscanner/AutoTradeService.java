@@ -631,6 +631,20 @@ public class AutoTradeService extends Service {
             try {
                 BitgetApi.closePosition(keys, symbol, holdSide, plan.qty, posMode, null, oid);
                 AutoTradeStore.markPartialTpDone(this, key);
+                // 🛡 v1.6.4 — 반익절로 절반을 덜어냈으니 남은 수량의 거래소 SL 을 본절가로 옮긴다.
+                //   · 성공하면 저장된 손절가도 본절로 바꿔 이후 조기 청산 판단이 옛 손절가를 쓰지 않게 한다.
+                //   · 실패해도 반익절 상태는 유지하고 이유만 로그에 남긴다(기존 손절선이 그대로 살아 있다).
+                BitgetApi.BreakevenResult be = BitgetApi.moveStopToBreakeven(keys, symbol, holdSide, entry, posMode);
+                if (be.ok) {
+                    double beStop = BitgetApi.num(be.trigger);
+                    if (!"already".equals(be.via)) {
+                        AutoTradeStore.savePositionTarget(this, key, entry, target, beStop > 0 ? beStop : entry);
+                    }
+                    AutoTradeStore.addLog(this, "partial", BreakevenRule.logText(be.trigger));
+                } else {
+                    AutoTradeStore.addLog(this, "error", base
+                            + " 본절 스탑로스 재설정 실패 — " + be.message + " · 반익절은 완료(기존 손절가 유지)");
+                }
                 Double peak = peakR.get(key);
                 String text = String.format(Locale.US,
                         "💰 반익절 50%% %s %s %s %s @ %s — %s · 최대 +%.2fR",

@@ -1122,6 +1122,8 @@ const readSymbolUi = (page) =>
       stored: JSON.parse(localStorage.getItem('cota.autotrade.config.v1') || '{}').symbols,
       buttons: document.querySelectorAll('[data-auto-symbols]').length,
       onCrypto: !!document.querySelector('[data-auto-symbols="crypto"].on'),
+      onAll: !!document.querySelector('[data-auto-symbols="all"].on'),
+      onStocks: !!document.querySelector('[data-auto-symbols="stocks"].on'),
       onMajors: !!document.querySelector('[data-auto-symbols="majors"].on'),
       hint: option?.querySelector('em')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     };
@@ -1133,8 +1135,8 @@ const readSymbolUi = (page) =>
   await openAuto(page);
   const fresh = await readSymbolUi(page);
   check(fresh.stored === 'crypto' && fresh.onCrypto, '허용 종목 기본값 = 전체 코인(crypto)', fresh.stored);
-  check(fresh.buttons === 2, '허용 종목 2택(전체 코인·메이저 4종 · 주식선물 제거)', `${fresh.buttons}개`);
-  check(/모든 비트겟 코인 선물/.test(fresh.hint) && !/주식선물/.test(fresh.hint), '전체 코인 설명 = 모든 비트겟 코인 선물', fresh.hint);
+  check(fresh.buttons === 4, '허용 종목 4택(전체 코인·코인+주식·주식선물만·메이저 4종)', `${fresh.buttons}개`);
+  check(/모든 비트겟 코인 선물/.test(fresh.hint), '전체 코인 설명 = 모든 비트겟 코인 선물', fresh.hint);
   await page.locator('.auto-options').screenshot({ path: `${OUT}/75-auto-symbol-scope.png` }).catch(() => {});
 
   await page.locator('[data-auto-symbols="majors"]').click();
@@ -1148,7 +1150,7 @@ const readSymbolUi = (page) =>
   );
   check(/비트 · 이더 · 솔 · 리플 4종만/.test(majors.hint), '메이저 4종 설명', majors.hint);
 
-  // v1.6.1 — '주식선물 포함' 선택지는 제거됐다. 예전 저장본('all')은 코인으로 폴백된다.
+  // v1.6.4 — 주식 선물을 다시 허용 종목에 넣었다. '코인+주식'(all)·'주식선물만'(stocks) 저장본이 그대로 살아남는다.
   await page.evaluate(() => {
     const raw = JSON.parse(localStorage.getItem('cota.autotrade.config.v1') || '{}');
     localStorage.setItem('cota.autotrade.config.v1', JSON.stringify({ ...raw, symbols: 'all' }));
@@ -1158,7 +1160,14 @@ const readSymbolUi = (page) =>
   await openAuto(page);
   await page.waitForSelector('[data-auto-symbols="crypto"]', { timeout: 20000 });
   const legacy = await readSymbolUi(page);
-  check(legacy.stored === 'crypto' && legacy.onCrypto, '예전 all(주식선물 포함) 저장본 → 전체 코인 폴백', legacy.stored);
+  check(legacy.stored === 'all' && legacy.onAll, 'all(코인+주식) 저장본 → 그대로 유지', legacy.stored);
+  check(/코인 선물 \+ 주식 선물/.test(legacy.hint), '코인+주식 설명', legacy.hint);
+  await page.locator('[data-auto-symbols="stocks"]').click();
+  await page.waitForTimeout(250);
+  await saveGuards(page);
+  const stocks = await readSymbolUi(page);
+  check(stocks.stored === 'stocks' && stocks.onStocks, '주식선물만 선택 → 설정 저장', stocks.stored);
+  check(/주식 선물\(RWA\)만/.test(stocks.hint), '주식선물만 설명', stocks.hint);
   check(errors.length === 0, '허용 종목 UI 콘솔 에러 0건', errors.slice(0, 2).join(' | '));
   await ctx.close();
 }
