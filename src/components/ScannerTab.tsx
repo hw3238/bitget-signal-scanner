@@ -177,10 +177,11 @@ export function ScannerTab({
   const activeQuick = QUICK_FILTERS.find((q) => q.query.toLowerCase() === query.trim().toLowerCase());
 
   // 시그널이 실린 마켓 수 — 마켓 실측·전수 검증 어느 근거로 채택됐든 신호가 있는 마켓을 센다
+  // 분석은 마켓×타임프레임 단위라, 화면의 '마켓 수'는 종목(심볼) 기준으로 센다.
   const traded = (a: { asset: string }) => a.asset === 'crypto' || a.asset === 'stock';
-  const qualified = state.analyses.filter((a) => traded(a) && a.signals.length > 0).length;
-  const marketCount = state.analyses.filter((a) => traded(a)).length;
-  const stockMarketCount = state.analyses.filter((a) => a.asset === 'stock').length;
+  const qualified = new Set(state.analyses.filter((a) => traded(a) && a.signals.length > 0).map((a) => a.symbol)).size;
+  const marketCount = new Set(state.analyses.filter(traded).map((a) => a.symbol)).size;
+  const stockMarketCount = new Set(state.analyses.filter((a) => a.asset === 'stock').map((a) => a.symbol)).size;
   const scanning = state.status === 'scanning';
   const pct = state.progress.total ? Math.round((state.progress.done / state.progress.total) * 100) : 0;
   /** 마지막 스캔 소요 — 캐시만 반영했는지 새로 받았는지 함께 보여준다. */

@@ -358,8 +358,8 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
             {stockView.count === 0 && <li className="mv-empty">주식 선물 시세가 없습니다.</li>}
           </ul>
           <p className="panel-note">
-            비트겟 USDT-M 주식 선물(미국 대형주·ETF)입니다. 주식 시그널은 승률 우선 1.2~1.5R 목표로
-            별도 전략(주식 눌림·SuperTrend·전일 레인지 돌파·RSI2 회귀)이 계산합니다.
+            비트겟 USDT-M 주식 선물(RWA · 미국 대형주·ETF 중심, 거래대금 $150K 이상)입니다. 시그널은 거래대금
+            상위 36종목을 승률 우선 1.2~1.5R 목표로 별도 전략(주식 눌림·SuperTrend·전일 레인지 돌파·RSI2 회귀)이 계산합니다.
           </p>
         </section>
       )}

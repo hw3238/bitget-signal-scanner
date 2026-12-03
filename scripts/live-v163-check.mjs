@@ -86,7 +86,7 @@ const stockInfo = await page.evaluate(() => {
   return cards.map((c) => ({
     text: (c.textContent ?? '').replace(/\s+/g, ' ').trim(),
     badge: (c.querySelector('.asset')?.textContent ?? '').trim(),
-    rr: ((c.textContent ?? '').match(/손익비\s*([\d.]+)R/) ?? [])[1] ?? '',
+    rr: ((c.textContent ?? '').match(/손익비\s*1\s*:\s*([\d.]+)/) ?? [])[1] ?? '',
     strategy: (c.querySelector('.sym-sub')?.textContent ?? '').trim(),
     note: (c.querySelector('[data-stock-signal-note]')?.textContent ?? '').trim(),
   }));

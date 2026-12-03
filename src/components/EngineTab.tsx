@@ -60,15 +60,17 @@ export function EngineTab({ state, swapLog, leverage, onRescan, onClearLog }: Pr
         const mine = state.analyses.filter(
           (a) => a.asset === 'stock' && a.signals.some((s) => s.strategyId === meta.id),
         );
+        // 마켓 수는 종목 기준(1H·4H 중복 제거), 진행 건수는 시그널 기준
+        const markets = new Set(mine.map((a) => a.symbol)).size;
         const open = mine.reduce(
           (acc, a) => acc + a.signals.filter((s) => s.strategyId === meta.id && s.state === 'open').length,
           0,
         );
-        return { meta, markets: mine.length, open };
+        return { meta, markets, open };
       }),
     [state.analyses],
   );
-  const stockMarkets = state.analyses.filter((a) => a.asset === 'stock').length;
+  const stockMarkets = new Set(state.analyses.filter((a) => a.asset === 'stock').map((a) => a.symbol)).size;
   const stockOpen = state.analyses
     .filter((a) => a.asset === 'stock')
     .reduce((acc, a) => acc + a.signals.filter((s) => s.state === 'open').length, 0);
@@ -152,7 +154,7 @@ export function EngineTab({ state, swapLog, leverage, onRescan, onClearLog }: Pr
         <header className="panel-head">
           <h3>📈 주식 선물 전용 매매법</h3>
           <span className="panel-note">
-            주식선물 {stockMarkets}마켓 · 진행 중 {stockOpen}건
+            주식선물 {stockMarkets}종목 · 진행 중 {stockOpen}건
           </span>
         </header>
         <ul className="strat-list">
@@ -163,8 +165,8 @@ export function EngineTab({ state, swapLog, leverage, onRescan, onClearLog }: Pr
                   <b>{r.meta.name}</b>
                   <span className="strat-stars">{'★'.repeat(r.meta.star)}</span>
                   <span className={`pill ${r.markets ? 'good' : ''}`}>
-                    시그널 {r.markets}
-                    {r.open ? ` · 진행 ${r.open}` : ''}
+                    마켓 {r.markets}
+                    {r.open ? ` · 진행 ${r.open}건` : ''}
                   </span>
                 </div>
                 <div className="strat-desc">{r.meta.desc}</div>

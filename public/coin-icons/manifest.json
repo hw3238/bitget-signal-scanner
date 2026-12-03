@@ -1,9 +1,9 @@
 {
- "generatedAt": "2026-12-02T09:37:54.062Z",
- "count": 233,
+ "generatedAt": "2026-12-03T09:23:46.276Z",
+ "count": 237,
  "sources": {
-  "okx": 4,
-  "binance": 1,
+  "okx": 0,
+  "binance": 0,
   "coincap": 0
  },
  "icons": {
@@ -21,6 +21,8 @@
   "ALGO": "ALGO.png",
   "ALICE": "ALICE.png",
   "ALLO": "ALLO.png",
+  "ANIME": "ANIME.png",
+  "APE": "APE.png",
   "APR": "APR.png",
   "APT": "APT.png",
   "AR": "AR.png",
@@ -66,6 +68,7 @@
   "DASH": "DASH.png",
   "DEXE": "DEXE.png",
   "DOGE": "DOGE.png",
+  "DOGS": "DOGS.png",
   "DOS": "DOS.png",
   "DOT": "DOT.png",
   "EDGE": "EDGE.png",
@@ -131,6 +134,7 @@
   "ME": "ME.png",
   "MEGA": "MEGA.jpg",
   "MELANIA": "MELANIA.png",
+  "MEME": "MEME.png",
   "MET": "MET.png",
   "MMT": "MMT.png",
   "MON": "MON.png",
