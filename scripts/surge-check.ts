@@ -423,14 +423,15 @@ function midPickOf(): SurgePick {
 
 async function live() {
   const [liveContracts, liveTickers] = await Promise.all([fetchContracts(), fetchTickers()]);
+  // v1.6.3 — 주식 선물이 시그널에 복원돼도 급등 탐색기(코인 전용)에는 들어가지 않는다.
   check(
-    '라이브: 주식 선물 계약이 하나도 없다',
-    liveContracts.every((c) => c.asset !== 'stock' && !isStockSymbol(c.symbol)),
+    '라이브: 주식 선물 계약이 stock 으로 분류된다',
+    liveContracts.some((c) => c.asset === 'stock' && isStockSymbol(c.symbol)),
     `${liveContracts.length}개 계약 · 주식 ${liveContracts.filter((c) => c.asset === 'stock').length}개`,
   );
   check(
-    '라이브: 주식 선물 티커가 시세 목록에 없다',
-    liveTickers.every((t) => !isStockSymbol(t.symbol)),
+    '라이브: 급등 탐색기 유니버스에 주식 선물 없음',
+    surgeUniverse(liveContracts, liveTickers).rows.every((r) => !isStockSymbol(r.symbol)),
     `${liveTickers.length}개 티커`,
   );
   const u = surgeUniverse(liveContracts, liveTickers);

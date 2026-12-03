@@ -1,6 +1,6 @@
 import type { Candle, Setup, TF } from './types';
 import type { Series } from './indicators';
-import { tightenStop, validateSetup } from './risk';
+import { tightenStop, validateSetup, type StopWidth } from './risk';
 
 const atrAt = (s: Series, i: number) => {
   const a = s.atr14[i];
@@ -55,12 +55,29 @@ export function assembleSetup(
   atr: number,
   mkTarget: (risk: number) => number,
   tags: string[],
+  width?: StopWidth,
+  minRR?: number,
 ): Setup | null {
-  const t = tightenStop({ side, entry, rawStop, atr, tf });
+  const t = tightenStop({ side, entry, rawStop, atr, tf, width });
   if (!t) return null;
   const target = mkTarget(t.risk);
   if (!(target > 0)) return null;
-  return validateSetup({ side, entry, stop: t.stop, target, tags }, tf);
+  return validateSetup({ side, entry, stop: t.stop, target, tags }, tf, width, minRR);
+}
+
+/** 지표·구조 헬퍼 — 주식 선물 전용 기법(`stockStrategies`)도 같은 규칙을 쓴다. */
+export const atrAtShared = atrAt;
+export function rangeOfShared(candles: Candle[], from: number, to: number) {
+  return rangeOf(candles, from, to);
+}
+export function htfBiasShared(s: Series, i: number, close: number): 1 | -1 | 0 {
+  return htfBias(s, i, close);
+}
+export function volConfirmedShared(candles: Candle[], s: Series, i: number, mult: number): boolean {
+  return volConfirmed(candles, s, i, mult);
+}
+export function fixedRShared(side: Setup['side'], entry: number, risk: number, mult: number): number {
+  return fixedR(side, entry, risk, mult);
 }
 
 /** 1. CRT + FVG + CISD : 레인지 스윕 → FVG/구조전환 확인 진입 (HTF 추세 동조 + 거래량) */

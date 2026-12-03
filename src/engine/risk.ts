@@ -34,12 +34,16 @@ export interface TightStopInput {
   rawStop: number;
   atr: number;
   tf: TF;
+  /** 손절폭 허용 범위 — 주식 선물은 변동폭이 작아 더 좁은 표를 쓴다 */
+  width?: StopWidth;
 }
 
+export type StopWidth = Record<TF, { min: number; max: number }>;
+
 /** 구조 손절을 타점에 붙이고(버퍼 최소화) 노이즈 하한까지 조인 뒤, 상한·ATR 상한을 넘으면 폐기 */
-export function tightenStop({ side, entry, rawStop, atr, tf }: TightStopInput): { stop: number; risk: number } | null {
+export function tightenStop({ side, entry, rawStop, atr, tf, width = STOP_WIDTH }: TightStopInput): { stop: number; risk: number } | null {
   if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(rawStop)) return null;
-  const { min, max } = STOP_WIDTH[tf];
+  const { min, max } = width[tf];
   const structural = side === 'long' ? entry - rawStop : rawStop - entry;
   if (!(structural > 0)) return null;
 
@@ -63,20 +67,20 @@ export function tightenStop({ side, entry, rawStop, atr, tf }: TightStopInput): 
 export const MIN_RR = 1.5;
 
 /** 최종 시그널 검증 — 가격 양수·손익비·손절폭 범위를 모두 통과해야 한다 */
-export function validateSetup(setup: Setup, tf: TF): Setup | null {
+export function validateSetup(setup: Setup, tf: TF, width: StopWidth = STOP_WIDTH, minRR = MIN_RR): Setup | null {
   const { entry, stop, target } = setup;
   if (!(entry > 0) || !(stop > 0) || !(target > 0)) return null;
   if (!Number.isFinite(entry) || !Number.isFinite(stop) || !Number.isFinite(target)) return null;
   const risk = Math.abs(entry - stop);
   if (!(risk > 0)) return null;
   const pct = riskPctOf(entry, stop);
-  const { min, max } = STOP_WIDTH[tf];
+  const { min, max } = width[tf];
   if (pct < min - 1e-9 || pct > max + 1e-9) return null;
   if (setup.side === 'long') {
     if (!(stop < entry && target > entry)) return null;
   } else if (!(stop > entry && target < entry)) return null;
   const rr = Math.abs(target - entry) / risk;
-  if (rr < MIN_RR - 1e-9) return null;
+  if (rr < minRR - 1e-9) return null;
   return setup;
 }
 

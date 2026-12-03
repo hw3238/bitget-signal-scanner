@@ -200,9 +200,9 @@ export function useScanner({ refreshSec, autoStart = true, favoriteSymbols = [],
         contractsRef.current = { list: contracts, at: Date.now(), exchange: ex };
       }
 
-      // 비트겟 시세 API 는 주식 선물·금·지수(RWA) 티커까지 내려준다(v1.6.1 — 주식 선물 제거).
-      // 계약 목록에 없는 종목은 **코인 유니버스가 아니므로** 시세에서도 빼야
-      // 시황·알림·탐색기 목록에 코인처럼 섞이지 않는다.
+      // 비트겟 시세 API 는 금·지수·FX(RWA) 티커까지 내려준다.
+      // 계약 목록에 없는 종목은 **시그널 유니버스가 아니므로** 시세에서도 빼야
+      // 시황·알림·탐색기 목록에 코인처럼 섞이지 않는다. (주식 선물은 계약 목록에 있어 남는다)
       const contractSymbols = new Set(contracts.map((c) => c.symbol));
       const tickers =
         ex === 'bitget' && contractSymbols.size > 0
@@ -284,8 +284,10 @@ export function useScanner({ refreshSec, autoStart = true, favoriteSymbols = [],
             analysis = readFreshAnalysis(ex, job.symbol, job.tf, ttl);
             if (analysis) cacheHits += 1;
           }
+          // 주식 선물은 EMA200·RSI(2) 워밍업(205봉)을 채우려면 300봉이 필요하다(코인은 200봉 기준 유지).
+          const bars = job.asset === 'stock' ? 300 : 200;
           if (!candles && !analysis) {
-            candles = await fetchMarketCandles(ex, job.symbol, job.tf);
+            candles = await fetchMarketCandles(ex, job.symbol, job.tf, bars);
             if (stale()) return;
             writeCandles(ex, job.symbol, job.tf, candles);
             candleFetches += 1;
@@ -293,7 +295,7 @@ export function useScanner({ refreshSec, autoStart = true, favoriteSymbols = [],
           }
           if (!analysis) {
             if (!candles) {
-              candles = await fetchMarketCandles(ex, job.symbol, job.tf);
+              candles = await fetchMarketCandles(ex, job.symbol, job.tf, bars);
               if (stale()) return;
               writeCandles(ex, job.symbol, job.tf, candles);
               candleFetches += 1;

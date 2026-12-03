@@ -378,8 +378,8 @@ const altCrypto = genie({ config: { ...on, symbols: 'crypto' }, signal: { symbol
 check('게이트: 전체 코인이면 알트 코인 통과', altCrypto.allowed, altCrypto.reason);
 const stockCrypto = genie({ config: { ...on, symbols: 'crypto' }, signal: { symbol: 'TSLAUSDT', base: 'TSLA' } });
 check(
-  '게이트: 전체 코인 · 주식선물은 코인 종목 아님 사유로 거부',
-  stockCrypto.code === 'symbol' && /코인 종목이 아니어서 제외/.test(stockCrypto.reason),
+  '게이트: 전체 코인 · 주식선물은 시그널 전용 사유로 거부',
+  stockCrypto.code === 'symbol' && /주식 선물 시그널 전용/.test(stockCrypto.reason),
   stockCrypto.reason,
 );
 const majorReason = genie({ config: { ...on, symbols: 'majors' }, signal: { symbol: 'DOGEUSDT', base: 'DOGE' } });

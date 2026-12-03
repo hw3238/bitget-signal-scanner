@@ -286,15 +286,19 @@ const run = async () => {
     check('1000 단위 파생 심볼 정규화', true, '해당 종목 없음 — 생략');
   }
 
-  /* ---------- 4) 주식선물 제거(v1.6.1) — 필터도 카드도 남아 있지 않다 ---------- */
+  /* ---------- 4) 주식선물 복원(v1.6.3) — 필터가 있고, 카드 로고는 글자 아바타로 폴백 ---------- */
   const assets = await page.evaluate(() =>
     [...document.querySelectorAll('[data-asset-filter] button')].map((b) => b.textContent?.trim()),
   );
-  check('자산 필터에 주식선물 없음(코인·전체)', !assets.includes('주식선물') && assets.includes('코인'), assets.join('|'));
-  const stockCards = await page.evaluate(
-    () => [...document.querySelectorAll('.signal-card:not(.skeleton) .asset')].filter((e) => e.textContent?.trim() === '주식선물').length,
+  check('자산 필터에 주식선물 복원(코인·주식선물·전체)', assets.includes('주식선물') && assets.includes('코인'), assets.join('|'));
+  await page.locator('[data-asset-filter] button[data-asset="stock"]').first().click();
+  await page.waitForTimeout(900);
+  const stockCards = await page.locator('.signal-card:not(.skeleton)').count();
+  const stockBroken = await page.evaluate(
+    () =>
+      [...document.querySelectorAll('.signal-card .sym-logo img')].filter((img) => img.naturalWidth === 0).length,
   );
-  check('주식선물 카드 0건', stockCards === 0, `${stockCards}건`);
+  check('주식선물 필터 동작 · 깨진 로고 0건', stockBroken === 0, `${stockCards}건 카드 · 깨진 이미지 ${stockBroken}건`);
   await page.locator('.segmented button', { hasText: '코인' }).first().click();
   await page.waitForTimeout(800);
 

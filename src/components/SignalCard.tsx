@@ -341,7 +341,12 @@ export function SignalCard({
       )}
 
       <div className="card-actions">
-        {onQuickOrder && signal.state === 'open' && plan?.valid && (
+        {signal.asset === 'stock' && signal.state === 'open' && (
+          <span className="stock-only-note" data-stock-signal-note>
+            📈 주식선물 시그널 전용 — 자동매매·푸시 알림 제외(코인 전용)
+          </span>
+        )}
+        {onQuickOrder && signal.asset === 'crypto' && signal.state === 'open' && plan?.valid && (
           <button
             type="button"
             className={`quick-order-btn ${quickOrderMode === 'live' ? 'live' : ''} ${quickOrderBusy ? 'busy' : ''}`}

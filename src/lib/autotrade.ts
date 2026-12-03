@@ -527,9 +527,11 @@ export function evaluateEntry(ctx: EntryContext): EntryDecision {
   }
   if (!symbolAllowed(config, signal.symbol)) {
     const reason =
-      config.symbols === 'majors'
-        ? `${base}는 허용 종목(메이저 4종)이 아닙니다.`
-        : `${base}는 코인 종목이 아니어서 제외합니다.`;
+      signal.asset === 'stock' || isStockSymbol(signal.symbol)
+        ? `${base}는 주식 선물 시그널 전용이라 자동매매·원클릭 주문을 하지 않습니다.`
+        : config.symbols === 'majors'
+          ? `${base}는 허용 종목(메이저 4종)이 아닙니다.`
+          : `${base}는 코인 종목이 아니어서 제외합니다.`;
     return { allowed: false, code: 'symbol', reason };
   }
   // 승률 기준 — 전수 검증 채택 신호는 표본 부족으로 승률이 낮게 표기되므로,

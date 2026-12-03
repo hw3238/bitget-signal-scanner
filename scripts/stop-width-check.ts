@@ -9,6 +9,7 @@
 import { fetchContracts, fetchTickers, fetchCandles } from '../src/api/bitget';
 import { pickUniverse } from '../src/engine/universe';
 import { analyzeSymbol, STOP_WIDTH, riskPctOf } from '../src/engine/backtest';
+import { STOCK_MIN_RR } from '../src/engine/stockStrategies';
 import type { Signal, TF } from '../src/engine/types';
 
 const TFS: TF[] = ['1H', '4H'];
@@ -30,8 +31,9 @@ async function main() {
     while (cursor < jobs.length) {
       const job = jobs[cursor++];
       try {
-        const candles = await fetchCandles(job.symbol, job.tf);
         const meta = picks.find((c) => c.symbol === job.symbol)!;
+        // 주식 선물은 EMA200·RSI(2) 워밍업을 채우려면 300봉이 필요하다.
+        const candles = await fetchCandles(job.symbol, job.tf, meta.asset === 'stock' ? 300 : 200);
         const analysis = analyzeSymbol(job.symbol, meta.base, meta.asset, job.tf, candles, meta.decimals);
         if (analysis) {
           scanned += 1;
@@ -64,7 +66,10 @@ async function main() {
     const over = list.filter((s) => riskPctOf(s.entry, s.stop) > cap + 1e-9);
     const under = list.filter((s) => riskPctOf(s.entry, s.stop) < floor - 1e-9);
     const badLevels = list.filter((s) => !(s.entry > 0 && s.stop > 0 && s.target > 0));
-    const nonRR = list.filter((s) => !(s.rr >= 1.5));
+    // 코인 1.5R · 주식 선물 1.2R(승률 우선 정책)
+    const nonRR = list.filter((s) =>
+      s.asset === 'stock' ? !(s.rr >= STOCK_MIN_RR - 1e-9) : !(s.rr >= 1.5 - 1e-9),
+    );
     const open = list.filter((s) => s.state === 'open');
 
     console.log(
