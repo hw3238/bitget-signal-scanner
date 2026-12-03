@@ -79,7 +79,7 @@ const count = (sel) => page.evaluate((s) => document.querySelectorAll(s).length,
 const assets = await page.evaluate(() => [...document.querySelectorAll('[data-asset-filter] button')].map((b) => b.textContent?.trim()));
 check('자산 필터 = 코인·전체 (주식선물 없음)', assets.length === 2 && assets.includes('코인') && !assets.includes('주식선물'), assets.join('|'));
 const cards = await count('.signal-card:not(.skeleton)');
-check(cards > 0, '시그널 카드 렌더', `${cards}건`);
+check('시그널 카드 렌더', cards > 0, `${cards}건`);
 
 /* ---------- 설정: 손절폭 상한 원복 ---------- */
 await page.evaluate(() => document.querySelector('[data-tab="settings"]')?.click());
@@ -108,9 +108,9 @@ const scopes = await page.evaluate(() =>
 );
 check('허용 종목 2택(전체 코인·메이저 4종) 유지', scopes.map((s) => s.key).join(',') === 'crypto,majors', scopes.map((s) => s.label).join(' · '));
 const autoText = await text('.auto-options');
-check(!/주식선물/.test(autoText), '주식선물 선택지 없음(코인 전용 유지)');
+check('주식선물 선택지 없음(코인 전용 유지)', !/주식선물/.test(autoText));
 const guards = await text('[data-auto-guards]');
-check(/본절가로 이동/.test(guards), '50% 반익절 본절 SL 안내 유지', (guards.match(/50%[^·]{0,90}/) ?? [''])[0]);
+check('50% 반익절 본절 SL 안내 유지', /본절가로 이동/.test(guards), (guards.match(/50%[^·]{0,90}/) ?? [''])[0]);
 await page.locator('.auto-options').screenshot({ path: `${OUT}/238-live-v166-auto-scope.png` }).catch(() => {});
 
 check('콘솔 오류 0건', errors.length === 0, errors.slice(0, 2).join(' | '));
