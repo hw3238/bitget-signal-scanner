@@ -120,9 +120,11 @@ const board = await page.evaluate(() => {
 });
 check('시황: 주식 선물 보드 렌더', board.rows > 0, `${board.rows}행 · 시그널 배지 ${board.signals}건`);
 check('시황: 주식 보드 안내 문구', /주식 선물/.test(board.text) && /승률 우선/.test(board.text), board.text.slice(0, 90));
-await page.locator('[data-stock-board]').scrollIntoViewIfNeeded();
-await page.waitForTimeout(400);
-await page.screenshot({ path: `${OUT}/223-live-v163-market-stock.png` });
+await page.locator('[data-stock-board]').screenshot({ path: `${OUT}/223-live-v163-market-stock.png` }).catch(async () => {
+  await page.locator('[data-stock-board]').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/223-live-v163-market-stock.png` });
+});
 
 /* 메뉴 → 전략엔진 */
 await page.evaluate(() => document.querySelector('[data-tab="menu"]')?.click());
@@ -140,9 +142,11 @@ check(
   /주식 백테스트/.test(engine.text) && /승률/.test(engine.text) && /기대값/.test(engine.text),
   engine.text.slice(0, 120),
 );
-await page.locator('[data-stock-engine]').scrollIntoViewIfNeeded();
-await page.waitForTimeout(400);
-await page.screenshot({ path: `${OUT}/224-live-v163-engine-stock.png` });
+await page.locator('[data-stock-engine]').screenshot({ path: `${OUT}/224-live-v163-engine-stock.png` }).catch(async () => {
+  await page.locator('[data-stock-engine]').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/224-live-v163-engine-stock.png` });
+});
 
 check('콘솔 에러 0건', consoleErrors.length === 0, consoleErrors.slice(0, 2).join(' | '));
 
