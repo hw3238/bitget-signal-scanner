@@ -985,6 +985,20 @@ export function useAutoTrade({ signals, contracts, leverageFor, paused = false, 
 
   /** 켜져 있는 동안 새 시그널을 감시 목록으로 계속 넘긴다(중복은 키로 병합). */
   const armedRef = useRef<ArmedPlan[]>([]);
+  /**
+   * 🤖 감시 목록의 **화면용 사본**(v1.6.4) — 스캐너가 '지금 자동매매가 보고 있는 시그널'을
+   * 필터와 무관하게 보여주려면 ref 가 아니라 상태로도 있어야 한다(값이 같으면 다시 그리지 않는다).
+   */
+  const [armedPlans, setArmedPlans] = useState<ArmedPlan[]>([]);
+  const armedSigRef = useRef('');
+  /** 감시 목록 교체 — ref(엔진)와 상태(화면)를 한 곳에서 맞춘다. */
+  const commitArmed = useCallback((next: ArmedPlan[]) => {
+    armedRef.current = next;
+    const sig = JSON.stringify(next.map((p) => [p.key, p.expiresAt, p.qty, p.entry, p.stop, p.target]));
+    if (sig === armedSigRef.current) return;
+    armedSigRef.current = sig;
+    setArmedPlans(next);
+  }, []);
   const lastSyncRef = useRef(0);
   /** 마지막으로 감시 목록에 반영한 설정 — 설정 저장은 15초 제한을 건너뛰고 곧바로 반영한다. */
   const lastConfigSigRef = useRef('');
@@ -992,13 +1006,13 @@ export function useAutoTrade({ signals, contracts, leverageFor, paused = false, 
   const lastEmptyReasonRef = useRef('');
   useEffect(() => {
     if (!config.enabled || !supported) {
-      armedRef.current = [];
+      commitArmed([]);
       lastConfigSigRef.current = '';
       return;
     }
     if (paused) {
       // 바이낸스 모드 — 비트겟 계좌 주문이 나가지 않도록 감시 목록을 비워 네이티브에 넘긴다.
-      armedRef.current = [];
+      commitArmed([]);
       void autoTradeSync({ ...config, mode: tradeMode.mode }, [], exitSignals).then(applyNative);
       return;
     }
@@ -1039,7 +1053,7 @@ export function useAutoTrade({ signals, contracts, leverageFor, paused = false, 
     }
     // 설정(허용 종목·유효시간)이 바뀌면 이미 감시 중인 목록에서도 빠져야 한다 — 만료·제외 종목은 버린다.
     const alive = armedRef.current.filter((p) => p.expiresAt > now && symbolAllowed(config, p.symbol));
-    armedRef.current = sortPlansByWinRate(mergeArmedPlans(alive, plans));
+    commitArmed(sortPlansByWinRate(mergeArmedPlans(alive, plans)));
     void autoTradeSync({ ...config, mode: tradeMode.mode }, armedRef.current, exitSignals).then(applyNative);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signals, config, config.enabled, config.autoEntry, supported, paused]);
@@ -1065,6 +1079,10 @@ export function useAutoTrade({ signals, contracts, leverageFor, paused = false, 
     tradeMode,
     runtime,
     keys,
+    /** 🤖 지금 자동매매가 감시 중인 시그널(v1.6.4) — 스캐너가 필터와 무관하게 표시한다 */
+    armedPlans,
+    /** 네이티브 서비스가 보고 있는 감시 건수 — 웹 목록과 다를 때(앱 재시작 직후) 안내에 쓴다 */
+    armedNativeCount: native?.armed ?? 0,
     account,
     /** 🔗 실계좌 잔고(총 자산·가용) — 모든 시그널·주문 계산의 기준(v1.5.5) */
     accountBase,

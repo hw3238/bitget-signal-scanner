@@ -7,6 +7,7 @@ import { openBitgetFutures, openExternalUrl } from '../lib/native';
 import { EXCHANGES, type Exchange } from '../lib/exchange';
 import { fmtPct, fmtPrice, fmtRR, fmtSendTime, sideFullLabel, stateLabel, tfLabel } from '../lib/format';
 import { fmtUsdAmount, recommendLeverage } from '../lib/profile';
+import { ARMED_BADGE } from '../lib/scannerView';
 import { ACCOUNT_UNLINKED_HINT, fmtUsdtBalance, type AccountBase } from '../lib/account';
 import {
   copyPriceText,
@@ -49,6 +50,10 @@ interface Props {
   quickOrderMode?: 'demo' | 'live';
   /** 주문 요청이 진행 중인 시그널 */
   quickOrderBusy?: boolean;
+  /** 🤖 자동매매가 지금 감시 중인 시그널 — 스캐너 필터와 무관하게 항상 보인다(v1.6.4) */
+  autoArmed?: boolean;
+  /** 스캔 유니버스 밖이라 감시 목록・실시간 시세로 복원한 카드 */
+  armedRestored?: boolean;
 }
 
 export function SignalCard({
@@ -69,6 +74,8 @@ export function SignalCard({
   onQuickOrder,
   quickOrderMode = 'demo',
   quickOrderBusy = false,
+  autoArmed = false,
+  armedRestored = false,
 }: Props) {
   const { entry, target, stop, eq, price } = signal;
   const dir = signal.side === 'long' ? 1 : -1;
@@ -149,7 +156,7 @@ export function SignalCard({
 
   return (
     <article
-      className={`signal-card ${sideClass} ${stateClass}${isFavorite ? ' fav' : ''}${stale ? ' stale' : ''}`}
+      className={`signal-card ${sideClass} ${stateClass}${isFavorite ? ' fav' : ''}${stale ? ' stale' : ''}${autoArmed ? ' armed' : ''}`}
       onClick={() => onOpen(signal)}
       role="button"
       tabIndex={0}
@@ -173,6 +180,7 @@ export function SignalCard({
           <span className={`badge ${sideClass}`}>{sideFullLabel(signal.side)}</span>
           <span className={`badge state ${stateClass}`}>{stateLabel(signal.state)}</span>
           {auto && <span className="badge rec">COTA 추천 {lev}x</span>}
+          {autoArmed && <span className="badge armed">🤖 감시</span>}
         </div>
         <button
           type="button"
@@ -191,6 +199,17 @@ export function SignalCard({
           <StarIcon size={17} filled={isFavorite} />
         </button>
       </header>
+
+      {autoArmed && (
+        <div className="armed-ribbon" data-auto-armed role="note">
+          <b>{ARMED_BADGE}</b>
+          <span>
+            {armedRestored
+              ? '스캔 유니버스 밖 — 감시 목록·실시간 시세로 복원했습니다'
+              : '손익비·진행중 필터와 무관하게 항상 표시됩니다'}
+          </span>
+        </div>
+      )}
 
       <div className="price-row">
         <div className="price-block">

@@ -12055,3 +12055,53 @@ textarea {
 .stock-engine .strat-desc {
   color: var(--ink-2);
 }
+
+/* =========================================================
+   🤖 자동매매 감시 시그널 — 스캐너 무조건 노출 (v1.6.4)
+   ========================================================= */
+
+/* 감시 중 카드는 테두리·리본으로 '지금 자동매매가 보고 있는 시그널'임을 바로 알린다. */
+.signal-card.armed {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent),
+    0 14px 28px -22px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.badge.armed {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+.armed-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-top: 8px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.armed-ribbon b {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+
+.armed-ribbon span {
+  font-size: 10.5px;
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+
+.counter.armed {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  font-weight: 700;
+}

@@ -1,7 +1,7 @@
 {
-  "versionCode": 18,
-  "versionName": "1.6.3",
+  "versionCode": 19,
+  "versionName": "1.6.4",
   "apk": "https://github.com/hw3238/bitget-signal-scanner/releases/latest/download/bitget-crt-scanner.apk",
   "web": "https://hw3238.github.io/bitget-signal-scanner/",
-  "notes": "주식 선물 시그널 복원 · 주식 전용 고승률 4기법(승률 35.8%→50.9%) · 시황 주식 보드"
+  "notes": "자동매매 감시 시그널은 스캐너 필터와 무관하게 항상 표시(🤖 배지) · 유니버스 밖에서도 감시 목록으로 복원"
 }

@@ -10,6 +10,17 @@ import { signalKey, type MyTrade } from '../lib/storage';
 import { recommendLeverage } from '../lib/profile';
 import type { AccountBase } from '../lib/account';
 import { EXCHANGES, marketSourceLabel, type Exchange } from '../lib/exchange';
+import { readCandles } from '../lib/scanCache';
+import type { ArmedPlan } from '../lib/autotrade';
+import {
+  ARMED_BADGE,
+  buildArmedDisplays,
+  buildScannerRows,
+  matchesQuery,
+  queryTerms,
+  type ScannerFilter,
+  type ScannerRow,
+} from '../lib/scannerView';
 import { SignalCard } from './SignalCard';
 import { CloseIcon, RefreshIcon, SearchIcon, StarIcon } from './Icons';
 
@@ -37,6 +48,10 @@ interface Props {
   quickOrderMode?: 'demo' | 'live';
   /** 주문 요청 중인 심볼 */
   quickOrderSymbol?: string | null;
+  /** 🤖 자동매매가 지금 감시 중인 시그널(v1.6.4) — 필터와 무관하게 항상 표시한다 */
+  armedPlans?: ArmedPlan[];
+  /** 네이티브 서비스가 보고 있는 감시 건수 — 웹 목록과 다를 때 참고 표시 */
+  armedNativeCount?: number;
 }
 
 type AssetFilter = 'crypto' | 'stock' | 'all';
@@ -51,13 +66,8 @@ const QUICK_FILTERS: { key: string; label: string; query: string; asset: AssetFi
 ];
 
 const PAGE_SIZE = 12;
-
-/** 종목명·심볼·전략명 키워드 매칭(대소문자 무시, 공백 구분 AND) */
-function matchesQuery(signal: Signal, terms: string[]): boolean {
-  if (!terms.length) return true;
-  const hay = `${signal.base} ${signal.symbol} ${signal.strategyName} ${signal.strategyShort} ${signal.tags.join(' ')}`.toLowerCase();
-  return terms.every((t) => hay.includes(t));
-}
+/** 감시 목록 복원에 쓰는 캔들 캐시 허용 나이 — 이번 세션에서 받아 둔 캔들이면 충분하다 */
+const ARMED_CANDLE_KEEP_MS = 24 * 60 * 60 * 1000;
 type TfFilter = 'all' | '1H' | '4H';
 
 export function ScannerTab({
@@ -77,6 +87,8 @@ export function ScannerTab({
   onQuickOrder,
   quickOrderMode,
   quickOrderSymbol,
+  armedPlans = [],
+  armedNativeCount = 0,
 }: Props) {
   const [asset, setAsset] = useState<AssetFilter>('all');
   const [tf, setTf] = useState<TfFilter>('all');
@@ -85,7 +97,7 @@ export function ScannerTab({
   const [query, setQuery] = useState('');
   const [visible, setVisible] = useState(PAGE_SIZE);
 
-  const terms = useMemo(() => query.trim().toLowerCase().split(/\s+/).filter(Boolean), [query]);
+  const terms = useMemo(() => queryTerms(query), [query]);
 
   /** 내 진입으로 표시한 시그널 키 — 카드 버튼 표시에 쓴다 */
   const mineKeys = useMemo(() => new Set(myTrades.map((t) => t.key)), [myTrades]);
@@ -154,23 +166,61 @@ export function ScannerTab({
 
   const favoriteLiveCount = favoriteSignals.filter((f) => !f.stale).length;
 
-  const filtered = useMemo(() => {
-    // 즐겨찾기 모드: 자산·타임프레임·진행중·최소 손익비와 무관하게 찜한 시그널을 모두 보여준다.
-    if (favOnly) return favoriteSignals;
-    return baseSignals
-      .filter((s) => (onlyOpen ? s.state === 'open' : true))
-      .filter((s) => (asset === 'all' ? true : s.asset === asset))
-      .filter((s) => (tf === 'all' ? true : s.tf === tf))
+  /**
+   * 🤖 지금 자동매매가 감시 중인 시그널(v1.6.4)
+   *  · 스캔 결과에 있으면 그 카드를, 유니버스에서 빠졌으면 감시 목록 + 실시간 시세로 복원한 카드를 쓴다.
+   */
+  const priceBySymbol = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const t of state.tickers) map.set(t.symbol, t.last);
+    return map;
+  }, [state.tickers]);
+
+  const armedDisplays = useMemo(
+    () =>
+      buildArmedDisplays({
+        plans: armedPlans,
+        signals: state.signals,
+        priceOf: (symbol) => priceBySymbol.get(symbol),
+        assetOf: (symbol) => contractBySymbol.get(symbol)?.asset,
+        candlesOf: (symbol, tf) => readCandles(exchange, symbol, tf, ARMED_CANDLE_KEEP_MS),
+      }),
+    [armedPlans, state.signals, priceBySymbol, contractBySymbol, exchange],
+  );
+
+  const viewFilter: ScannerFilter = useMemo(
+    () => ({
+      onlyOpen,
+      asset,
+      tf,
       // 주식 선물은 승률 우선 1.2R 목표가 정책이라 코인 최소 손익비(기본 1.5R)와 따로 본다.
-      .filter((s) => s.rr >= (s.asset === 'stock' ? STOCK_MIN_RR : settings.minRR) - 1e-9)
-      .filter((s) => matchesQuery(s, terms))
-      .sort((a, b) => {
-        const rank = (s: Signal) => (s.state === 'open' ? 0 : 1);
-        if (rank(a) !== rank(b)) return rank(a) - rank(b);
-        return b.detectedAt - a.detectedAt;
-      })
-      .map((signal) => ({ signal, stale: false }));
-  }, [baseSignals, onlyOpen, asset, tf, settings.minRR, favOnly, favoriteSignals, terms]);
+      minRR: settings.minRR,
+      stockMinRR: STOCK_MIN_RR,
+      terms,
+    }),
+    [onlyOpen, asset, tf, settings.minRR, terms],
+  );
+
+  const favoriteRows: ScannerRow[] = useMemo(
+    () => favoriteSignals.map((f) => ({ signal: f.signal, armed: false, reconstructed: false, stale: f.stale })),
+    [favoriteSignals],
+  );
+
+  const filtered: ScannerRow[] = useMemo(
+    () =>
+      buildScannerRows({
+        signals: baseSignals,
+        armed: armedDisplays,
+        filter: viewFilter,
+        // 즐겨찾기 모드: 자산·타임프레임·진행중·최소 손익비와 무관하게 찜한 시그널을 모두 보여준다.
+        favorites: favOnly ? favoriteRows : undefined,
+      }),
+    [baseSignals, armedDisplays, viewFilter, favOnly, favoriteRows],
+  );
+
+  /** 감시 중인 시그널 — 화면 범위(자산·타임프레임·검색) 안에서 몇 장이 보이는지 */
+  const armedShown = filtered.filter((r) => r.armed).length;
+  const armedCount = armedDisplays.length;
 
   const shown = filtered.slice(0, visible);
   const remaining = filtered.length - shown.length;
@@ -242,6 +292,19 @@ export function ScannerTab({
           <span className="counter alt">평균 {fmtPct(avgRoi)}</span>
           {counts.stock > 0 && <span className="counter alt">📈 주식선물 {counts.stock}</span>}
           {mineKeys.size > 0 && <span className="counter mine">📌 내 진입 {mineKeys.size}</span>}
+          {armedCount > 0 && (
+            <span
+              className="counter armed"
+              data-armed-count={armedCount}
+              title={
+                armedNativeCount > armedCount
+                  ? `앱 서비스가 보는 감시 ${armedNativeCount}건 · 화면 목록 ${armedCount}건(스캔·재시작으로 목록이 다시 맞춰집니다)`
+                  : '자동매매가 지금 감시 중인 시그널 — 손익비·진행중 필터와 무관하게 항상 표시됩니다'
+              }
+            >
+              {ARMED_BADGE} {armedCount}
+            </span>
+          )}
         </div>
 
         <div className="search-row">
@@ -403,36 +466,46 @@ export function ScannerTab({
         )}
         <span className="muted">
           {favOnly
-            ? '찜한 시그널은 진행중/종료·필터와 무관하게 모두 표시됩니다'
+            ? `찜한 시그널은 진행중/종료·필터와 무관하게 모두 표시됩니다${
+                armedShown > 0 ? ` · ${ARMED_BADGE} ${armedShown}건도 함께 표시` : ''
+              }`
             : `최근 승률 ${MIN_WINRATE}% 또는 전수 검증(승률 ${BENCH_GATE.minWinRate}%·기대 ${BENCH_GATE.minExp}R) 채택 · 손익비 ${settings.minRR.toFixed(1)}R 이상 · ${
                 settings.leverageMode === 'auto'
                   ? 'COTA 추천 배율(잔고·손절폭 기준)'
                   : `레버리지 ${settings.leverage}x 고정`
-              } · 코인 ${counts.crypto}건${counts.stock > 0 ? ` · 주식선물 ${counts.stock}건(승률 우선 ${STOCK_MIN_RR.toFixed(1)}R 목표)` : ''}`}
+              } · 코인 ${counts.crypto}건${counts.stock > 0 ? ` · 주식선물 ${counts.stock}건(승률 우선 ${STOCK_MIN_RR.toFixed(1)}R 목표)` : ''}${
+                armedShown > 0
+                  ? ` · ${ARMED_BADGE} ${armedShown}건은 손익비·진행중 필터와 무관하게 표시`
+                  : armedCount > 0
+                    ? ` · 자동매매 감시 ${armedCount}건은 현재 범위(자산·타임프레임·검색) 밖`
+                    : ''
+              }`}
         </span>
       </div>
 
       <div className="card-grid">
-        {shown.map(({ signal, stale }) => (
+        {shown.map((row) => (
           <SignalCard
-            key={favoriteKey(signal)}
-            signal={signal}
+            key={favoriteKey(row.signal)}
+            signal={row.signal}
             exchange={exchange}
             leverage={settings.leverage}
             leverageMode={settings.leverageMode}
             account={account}
             onConnectAccount={onConnectAccount}
             riskPct={settings.riskPct}
-            contract={contractBySymbol.get(signal.symbol) ?? null}
+            contract={contractBySymbol.get(row.signal.symbol) ?? null}
             onOpen={onOpen}
-            isFavorite={isFavorite(signal)}
+            isFavorite={isFavorite(row.signal)}
             onToggleFavorite={onToggleFavorite}
-            isMyTrade={mineKeys.has(signalKey(signal))}
-            onToggleMyTrade={() => onToggleMyTrade(signalKey(signal))}
-            stale={stale}
+            isMyTrade={mineKeys.has(signalKey(row.signal))}
+            onToggleMyTrade={() => onToggleMyTrade(signalKey(row.signal))}
+            stale={row.stale}
+            autoArmed={row.armed}
+            armedRestored={row.reconstructed}
             onQuickOrder={onQuickOrder}
             quickOrderMode={quickOrderMode}
-            quickOrderBusy={!!quickOrderSymbol && quickOrderSymbol === signal.symbol}
+            quickOrderBusy={!!quickOrderSymbol && quickOrderSymbol === row.signal.symbol}
           />
         ))}
 

@@ -475,6 +475,8 @@ export default function App() {
             }
             quickOrderMode={autoTrade.tradeMode.mode}
             quickOrderSymbol={autoTrade.busy?.startsWith('order:') ? autoTrade.busy.slice(6) : null}
+            armedPlans={exchange === 'bitget' ? autoTrade.armedPlans : []}
+            armedNativeCount={exchange === 'bitget' ? autoTrade.armedNativeCount : 0}
           />
         )}
         {tab === 'market' && (

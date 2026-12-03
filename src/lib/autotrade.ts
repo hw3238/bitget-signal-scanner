@@ -11,7 +11,7 @@
  *     시그널 유효시간 · 수량/최소주문금액 · 레버리지 상한.
  *  4) 화면에 보이는 모든 판단 문구는 이 파일의 순수 함수가 만든다(`scripts/autotrade-check.ts`).
  */
-import type { Signal, Side } from '../engine/types';
+import type { AssetClass, Signal, Side, TF } from '../engine/types';
 import { isFxSymbol, isStockSymbol } from '../engine/universe';
 import { copyQtyText, planOrder, type ContractSpec, type OrderPlan } from './orderCockpit';
 import { exchangeLeverageCap } from './profile';
@@ -845,6 +845,23 @@ export interface ArmedPlan {
   /** 이미 호가 배수로 맞춘 TP/SL 문자열 — 네이티브가 손대지 않고 그대로 보낸다 */
   tpStr: string;
   slStr: string;
+  /* ------------------------------------------------------------------ *
+   * 표시용 시그널 정보 (v1.6.4)
+   *
+   * 감시 중인 시그널이 스캐너 유니버스에서 빠져도(거래대금 순위 변동 등)
+   * 스캐너 화면에 같은 카드로 되살릴 수 있도록, 카드가 쓰는 값을 함께 담는다.
+   * 네이티브는 모르는 필드라 그대로 무시한다(주문에는 영향 없음).
+   * ------------------------------------------------------------------ */
+  /** 시그널 타임프레임 */
+  tf?: TF;
+  /** 코인/주식선물 구분 */
+  asset?: AssetClass;
+  /** 매매기법 — 복원 카드의 이름·배지 */
+  strategyId?: string;
+  strategyName?: string;
+  strategyShort?: string;
+  /** 시그널 태그 */
+  tags?: string[];
   /** 매매기법 승률(%) — 진입 우선순위의 제1 기준(v1.6.0) */
   winRate: number;
   /** 매매기법 전수 기대값(R) — 승률이 같을 때의 제2 기준 */
@@ -982,6 +999,13 @@ export function toArmedPlan(input: {
     decimals: signal.decimals ?? null,
     pricePlace,
     priceEndStep,
+    // v1.6.4 — 감시 중 시그널을 스캐너에 그대로 되살리기 위한 표시 정보
+    tf: signal.tf,
+    asset: signal.asset,
+    strategyId: signal.strategyId,
+    strategyName: signal.strategyName,
+    strategyShort: signal.strategyShort,
+    tags: signal.tags,
     tpStr: orderPriceText(signal.target, pricePlace, priceEndStep),
     slStr: orderPriceText(signal.stop, pricePlace, priceEndStep),
     winRate: signal.winRate,
