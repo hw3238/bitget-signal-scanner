@@ -482,6 +482,7 @@ node scripts/notify-check.mjs       # 알림 로직 + 설정 UI
 node scripts/favorites-check.mjs    # 즐겨찾기·검색·더보기·기록
 node scripts/pages-check.mjs        # /bitget-signal-scanner/ 서브패스 배포 경로
 node scripts/live-check.mjs         # 라이브 Pages 검증
+node scripts/live-v164-check.mjs    # 라이브 v1.6.4 — 버전·최신 릴리즈·스캐너·허용 종목 4택·본절 안내 (스크린샷 232~234)
 node scripts/live-exchange-check.mjs # 라이브 거래소 선택 → 바이낸스 시그널 → 비트겟 전환 검증 (스크린샷 114~116)
 node scripts/live-innovations-check.mjs # 라이브 DNA·청산 자석·섹터 레이더 검증 (스크린샷 162~165)
 node scripts/live-realtime-check.mjs  # 라이브 고래 체결 테이프(실제 WS 체결)·실시간 코인 뉴스 검증 (스크린샷 173~176)

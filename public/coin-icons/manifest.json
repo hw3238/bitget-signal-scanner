@@ -1,8 +1,8 @@
 {
- "generatedAt": "2026-12-03T09:23:46.276Z",
- "count": 237,
+ "generatedAt": "2026-12-03T11:03:15.002Z",
+ "count": 238,
  "sources": {
-  "okx": 0,
+  "okx": 1,
   "binance": 0,
   "coincap": 0
  },
@@ -164,6 +164,7 @@
   "PI": "PI.png",
   "PIEVERSE": "PIEVERSE.png",
   "PIPPIN": "PIPPIN.png",
+  "PIXEL": "PIXEL.png",
   "PLUME": "PLUME.png",
   "PNUT": "PNUT.png",
   "POL": "POL.png",
