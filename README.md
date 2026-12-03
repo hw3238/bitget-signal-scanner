@@ -29,7 +29,7 @@
   COTA 추천 레버리지도 손절 도달 손실 상한을 **80% → 40%** 로 낮춰(`floor(40 / 손절폭)`), 같은 배율에서 손절 시 잃는 폭이 절반 수준입니다.
   주식선물 전용 4기법의 자체 손절폭(`STOCK_STOP_WIDTH`)·목표 R 은 그대로입니다.
 - **검증** — `check:armed` 29건 · `armed-e2e` 21건(`docs/screens/231-v164-scanner-armed.png`) · `check:autotrade` 363건(허용 종목 4택 포함) ·
-  `check:native` 4종 88건(본절 스탑로스 34건 추가) · `check:stops` · `check:stocks` 21건 · `check:cockpit` 57건 · `check:calc` 49건 ·
+  `check:native` 5종 122건(본절 스탑로스 34건 추가) · `check:stops` · `check:stocks` 21건 · `check:cockpit` 57건 · `check:calc` 49건 ·
   `check:surge` 93건 · `autotrade-e2e` 190건 · `exchange-e2e` 46건 · `features-check` 57건 · `check:settings` 18건 통과.
   버전 `1.6.4` · APK `versionCode 19`.
 
