@@ -1471,21 +1471,21 @@ check(
   levSmall.leverage >= levBase.leverage && levMid.leverage < levBase.leverage && levLarge.leverage <= levMid.leverage,
   `${levSmall.leverage}/${levBase.leverage}/${levMid.leverage}/${levLarge.leverage}`,
 );
-check('추천: 어느 구간에서도 손절 손실 상한 배율을 넘지 않음', [levBase, levSmall, levMid, levLarge].every((r) => r.leverage <= r.safeMax));
-// v1.6.4 — 손절 도달 손실폭을 60~80% → 40%로 낮췄다(손절 3% → 최대 13x).
-check('추천: 손절 3%면 손절 손실 40% 이내(13x 이하)', levSmall.leverage <= 13 && levSmall.stopLossPct <= 40.0001, `${levSmall.leverage}x · 손절 시 −${levSmall.stopLossPct.toFixed(1)}%`);
-check('추천: 거래소 최대 배율이 더 낮으면 그 값으로 제한', recommendLeverage(levSig, null, 5).leverage === 5);
+check('추천: 어느 구간에서도 청산 안전마진을 넘지 않음', [levBase, levSmall, levMid, levLarge].every((r) => r.leverage <= r.safeMax));
+// v1.6.6 — v1.6.4 에서 조였던 손절 도달 손실 상한(40%)을 이전 값(80%, 손절 3% → 최대 26x)으로 원복.
+check('추천: 25x 고정 상한 없음(손절 3% · 소액은 25x 이상)', levSmall.leverage > 25, `${levSmall.leverage}x`);
+check('추천: 거래소 최대 배율 20x 로 제한', recommendLeverage(levSig, null, 20).leverage === 20);
 check('추천: 잔고 구간 라벨·반영 표시', levMid.tierLabel?.includes('중형 시드') === true && levBase.tier === null);
 check(
-  '손절 손실 상한 배율 = max(2, floor(40/손절폭))',
-  recommendLeverage({ entry: 100, stop: 95, target: 110, winRate: 55, rr: 2 }).safeMax === 8,
+  '청산 안전마진 = max(2, floor(80/손절폭))',
+  recommendLeverage({ entry: 100, stop: 95, target: 110, winRate: 55, rr: 2 }).safeMax === 16,
 );
 check(
   '손절 폭이 좁을수록 배율이 높다',
   recommendLeverage({ entry: 100, stop: 99, target: 103, winRate: 55, rr: 2 }).leverage >
     recommendLeverage({ entry: 100, stop: 94, target: 112, winRate: 55, rr: 2 }).leverage,
 );
-check('추천 사유 문구에 잔고 구간·손절 손실 상한이 남는다', /손절 손실 상한/.test(levMid.note) && /중형 시드/.test(levMid.note), levMid.note);
+check('추천 사유 문구에 잔고 구간·안전마진이 남는다', /청산 안전마진/.test(levMid.note) && /중형 시드/.test(levMid.note), levMid.note);
 
 /* ------------------------------------------------------------------ *
  * 15) v1.5.7 — ② 리스크·안전장치 초안 저장 (프리셋 없음)

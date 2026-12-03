@@ -8,9 +8,23 @@
 | --- | --- |
 | 웹 (GitHub Pages) | <https://hw3238.github.io/bitget-signal-scanner/> |
 | APK 다운로드 | <https://github.com/hw3238/bitget-signal-scanner/releases/latest/download/bitget-crt-scanner.apk> |
-| 현재 버전 | **v1.6.5** (versionCode 20 · 주식 선물 제거·코인 전용 복구 · 감시 시그널 무조건 노출 · 본절 스탑로스 · 손절폭 축소) |
+| 현재 버전 | **v1.6.6** (versionCode 21 · 손절폭·추천 레버리지 기준 원복 · 감시 시그널 무조건 노출 · 본절 스탑로스 · 코인 전용) |
+
+## 🆕 v1.6.6 — 📉 손절폭·추천 레버리지 기준 원복 (v1.6.2 값으로)
+
+- **기본 손절폭을 이전 값으로 되돌렸습니다** — `STOP_WIDTH` 상한 **1H 3.5% · 4H 4.5%**(하한 0.3%), `STOP_ATR_CAP` **1H 1.8 · 4H 2.2**.
+  v1.6.4 에서 1H 2.5% · 4H 3.5%(ATR 1.5/1.8)로 조였던 것을 사용자 요청("손절폭 축소도 똑같이 이전처럼 해줘")에 따라 v1.6.2 값으로 원복했습니다.
+  손익비 1.5R·목표가 양수 규칙은 그대로입니다.
+- **COTA 추천 레버리지도 이전 기준으로** — 손절 도달 손실 상한 40% → **80%**(`SAFE_STOP_MULTIPLE = 80`, 청산 안전마진 `floor(80 / 손절폭)`).
+  같은 손절폭이면 추천 배율이 v1.6.2 수준으로 다시 올라갑니다(예: 손절 3% → 최대 26x).
+- **v1.6.5 상태는 그대로 유지** — ① 🤖 자동매매 감시 시그널 무조건 노출 ② 🛡 50% 반익절 뒤 비트겟 거래소 SL 본절가 재설정
+  ③ 코인 전용(주식 선물 없음).
+- **검증** — `check:autotrade` 359건 · `check:armed` 29건 · `check:cockpit` 57건 · `check:calc` 49건 · `check:surge` 93건 ·
+  `check:native` 5종 122건 · `check:stops` ALL PASS · `features-check` 57건 · `check:settings` 18건 통과. 버전 `1.6.6` · APK `versionCode 21`.
 
 ## 🆕 v1.6.5 — 🧹 주식 선물 제거 · 코인 전용 복구 (v1.6.3 이전으로 되돌림)
+
+> ⚠️ 이 버전에서 함께 넣었던 **손절폭 축소·손절 손실 상한 40%** 는 v1.6.6에서 **이전 값(1H 3.5%·4H 4.5%, 80%)으로 원복**되었습니다. 감시 시그널 노출·본절 SL·코인 전용은 유지.
 
 - **주식 선물(RWA)을 전부 걷어냈습니다** — v1.6.3·v1.6.4에서 넣었던 주식 선물 시그널·주식 전용 4기법·시황 주식 보드·
   전략엔진 주식 패널·자산 필터 `주식선물`·NVDA/TSLA 퀵칩·카드 주식선물 배지와 전용 안내를 모두 제거했습니다.
@@ -18,7 +32,7 @@
 - **자동매매 허용 종목은 다시 2택** — **전체 코인**(기본) · **메이저 4종**. 예전 저장본의 `'all'`(주식선물 포함)·`'stocks'` 는
   `normalizeConfig` 가 `'crypto'` 로 안전하게 되돌립니다. 주식선물 원클릭 주문·`symbolScopeReason` 안내도 없어졌습니다.
 - **v1.6.4 코인 개선 3가지는 그대로 유지** — ① 🤖 자동매매 감시 시그널은 스캐너 필터와 무관하게 항상 노출(배지·리본·복원)
-  ② 🛡 50% 반익절 뒤 비트겟 거래소 SL 본절가 재설정 ③ 📉 기본 손절폭 축소(`STOP_WIDTH` 1H 2.5% · 4H 3.5%, 추천 배율 손절 손실 상한 40%).
+  ② 🛡 50% 반익절 뒤 비트겟 거래소 SL 본절가 재설정 ③ 📉 손절폭 축소(`STOP_WIDTH` 1H 2.5% · 4H 3.5%, 손절 손실 상한 40%) — ③은 v1.6.6에서 이전 값으로 원복.
 - **삭제된 파일** — `src/engine/stockStrategies.ts` · `scripts/stock-backtest.ts` · `scripts/stock-check.ts` ·
   `npm run check:stocks` · `npm run bench:stocks`.
 - **검증** — `check:autotrade` 359건 · `check:armed` 29건 · `armed-e2e` 21건 · `check:stops` ALL PASS · `check:surge` 93건 ·
@@ -44,6 +58,7 @@
   실패해도 반익절 상태는 유지하고 실패 사유만 남깁니다.
 - **📉 기본 손절폭을 조금 줄였습니다** — `STOP_WIDTH` 상한 **1H 2.5% · 4H 3.5%**, `STOP_ATR_CAP` **1H 1.5 · 4H 1.8**.
   COTA 추천 레버리지도 손절 도달 손실 상한을 **80% → 40%** 로 낮춰(`floor(40 / 손절폭)`), 같은 배율에서 손절 시 잃는 폭이 절반 수준입니다.
+  → **v1.6.6에서 이전 값(1H 3.5% · 4H 4.5%, ATR 1.8/2.2, 손절 손실 상한 80%)으로 원복.**
   주식선물 전용 4기법의 자체 손절폭(`STOCK_STOP_WIDTH`)·목표 R 은 그대로입니다.
 - **검증** — `check:armed` 29건 · `armed-e2e` 21건(`docs/screens/231-v164-scanner-armed.png`) · `check:autotrade` 363건(허용 종목 4택 포함) ·
   `check:native` 5종 122건(본절 스탑로스 34건 추가) · `check:stops` · `check:stocks` 21건 · `check:cockpit` 57건 · `check:calc` 49건 ·

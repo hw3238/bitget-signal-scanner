@@ -1,7 +1,7 @@
 {
-  "versionCode": 20,
-  "versionName": "1.6.5",
+  "versionCode": 21,
+  "versionName": "1.6.6",
   "apk": "https://github.com/hw3238/bitget-signal-scanner/releases/latest/download/bitget-crt-scanner.apk",
   "web": "https://hw3238.github.io/bitget-signal-scanner/",
-  "notes": "주식 선물 제거(코인 전용 복구) · 감시 시그널 무조건 노출(🤖) · 반익절 뒤 본절 스탑로스 · 기본 손절폭 축소"
+  "notes": "손절폭·추천 레버리지 기준 원복(1H 3.5%·4H 4.5% · 손절 손실 상한 80%) · 감시 시그널 무조건 노출 · 반익절 본절 스탑로스 유지 · 코인 전용"
 }
