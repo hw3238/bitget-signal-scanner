@@ -80,6 +80,11 @@ export function EngineTab({ state, swapLog, leverage, onRescan, onClearLog }: Pr
             손절은 스윙·오더블록·FVG 경계에 붙인 정밀 타점 기준 — 손절폭이 {STOP_WIDTH['1H'].max}%(1H)·{' '}
             {STOP_WIDTH['4H'].max}%(4H)를 넘는 시그널은 생성하지 않습니다.
           </p>
+          <p className="hero-tight" data-engine-earlystop>
+            조기 손절은 기법 성격을 따라갑니다 — 스윕·OB·트랩바·B&amp;R·모멘텀 클라이맥스는 −0.25R에서 15분·5분봉이
+            동시에 꺾이면 바로 전량 정리하고, CRT·FVG·CISD·EMA 눌림·ST·돈치안은 −0.45R에서 절반만 덜어낸 뒤
+            나머지는 원래 손절선·구조 붕괴까지 들고 갑니다.
+          </p>
           <div className="hero-stats">
             <div>
               <b>{state.analyses.length}</b>

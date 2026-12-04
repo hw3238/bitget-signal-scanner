@@ -22,6 +22,13 @@ import java.util.Locale;
  *
  *  휩쏘 방지: 진입 2분 보호 · 마감 캔들만 사용 · 장대봉(평균 몸통 1.3배·가격 대비 0.15%) 요구 ·
  *  손절가 −0.95R 이내는 거래소 SL 에 맡김 · 같은 종목 5분 쿨다운(서비스 쪽).
+ *
+ *  기법별 조기 손절(v1.6.7):
+ *   · 빠른 손절형(sweep-ob·trap-bar-fade·break-retest-20·momentum-climax) — −0.25R 이하 +
+ *     15분·5분봉 동시 꺾임이면 **전량** 컷
+ *   · 여유·분할형(crt-fvg-cisd·ema-pullback-rsi·supertrend-donchian) — −0.45R 이하 +
+ *     15분·5분봉 동시 꺾임이면 **50% 분할 손절 1회**, 나머지는 원래 SL·구조 붕괴까지
+ *   · 전략 ID를 모르는 포지션(수동 진입)은 보수적으로 여유·분할형으로 본다.
  */
 final class EarlyStopRule {
 
@@ -48,22 +55,98 @@ final class EarlyStopRule {
     /** 수익 구간 판단에 필요한 최소 마감 봉 수 */
     static final int MIN_CANDLES = 16;
 
+    /* --- 기법별 조기 손절 (v1.6.7) — 웹 `earlyStop.ts` 와 같은 값 --- */
+    /** 빠른 손절형 손실 기준 */
+    static final double STRATEGY_FAST_R = -0.25;
+    /** 여유·분할형 손실 기준 */
+    static final double STRATEGY_LOOSE_R = -0.45;
+    /** 분할 손절 비중 — 보유의 절반 */
+    static final double PARTIAL_SL_SPLIT = 0.5;
+    /** 꺾임 판단 최소 마감 봉(EMA9) */
+    static final int TURN_MIN_CANDLES = 10;
+    /** 빠른 손절형 매매기법 ID — 나머지(미상 포함)는 여유·분할형 */
+    static final java.util.Set<String> FAST_STOP_IDS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "sweep-ob", "trap-bar-fade", "break-retest-20", "momentum-climax"));
+
+    /** 전략 ID → 손절 성격("fast" | "loose"). 모르면 여유형 */
+    static String strategyProfile(String strategyId) {
+        if (strategyId == null) return "loose";
+        String id = strategyId.trim();
+        return FAST_STOP_IDS.contains(id) ? "fast" : "loose";
+    }
+
     static final class Decision {
         final boolean exit;
         final String code;
         final String reason;
         final double currentR;
+        /** "none" | "full" | "partial-50" — 서비스가 수량을 정할 때 쓴다 */
+        final String action;
+        /** 로그·푸시 앞에 붙는 태그 */
+        final String tag;
 
-        Decision(boolean exit, String code, String reason, double currentR) {
+        Decision(boolean exit, String code, String reason, double currentR, String action, String tag) {
             this.exit = exit;
             this.code = code;
             this.reason = reason;
             this.currentR = currentR;
+            this.action = action;
+            this.tag = tag;
         }
 
         static Decision no(String code, String reason, double currentR) {
-            return new Decision(false, code, reason, currentR);
+            return new Decision(false, code, reason, currentR, "none", "");
         }
+
+        /** 전량 청산 결정 — 태그는 손익 부호에 맞춘다(기법 손절은 따로 지정) */
+        static Decision fire(String code, String reason, double currentR, String action, String tag) {
+            String resolved = tag != null ? tag : (currentR > 0 ? "🛡 조기 익절" : "🛡 조기 손절");
+            return new Decision(true, code, reason, currentR,
+                    action == null ? "full" : action, resolved);
+        }
+    }
+
+    /** 한 타임프레임의 꺾임 판단 결과 */
+    static final class Turn {
+        boolean against;
+        boolean emaBreak;
+        boolean rsiTurn;
+        boolean turned;
+        double ema;
+        double rsiNow = Double.NaN;
+        double rsiPrev = Double.NaN;
+    }
+
+    /**
+     * 한 타임프레임이 진입 반대 방향으로 **꺾였는지** 본다.
+     *  · 마감 봉만: 롱은 음봉·숏은 양봉 마감
+     *  · 그 위에 EMA9 이탈(0.05% 여유) 또는 RSI(14) 반전(2 이상) 중 하나
+     *  · 웹 `turnSignalOf` 와 같은 규칙.
+     */
+    static Turn turnSignal(boolean longSide, double[][] candles) {
+        Turn out = new Turn();
+        int n = candles == null ? 0 : candles.length;
+        if (n < TURN_MIN_CANDLES) return out;
+        double[] last = candles[n - 1];
+        out.against = longSide ? last[3] < last[0] : last[3] > last[0];
+        int from = Math.max(0, n - 30);
+        double[] closes = new double[n - from];
+        for (int i = from; i < n; i++) closes[i - from] = candles[i][3];
+        out.ema = ema(closes, 9);
+        out.emaBreak = out.ema > 0
+                && (longSide ? last[3] < out.ema * (1 - EMA_BREAK_MARGIN) : last[3] > out.ema * (1 + EMA_BREAK_MARGIN));
+        if (n >= RSI_PERIOD + 2) {
+            double[] rsi = rsi(closes, RSI_PERIOD);
+            out.rsiNow = rsi[rsi.length - 1];
+            out.rsiPrev = rsi[rsi.length - 2];
+            if (!Double.isNaN(out.rsiNow) && !Double.isNaN(out.rsiPrev)) {
+                out.rsiTurn = longSide
+                        ? out.rsiPrev - out.rsiNow >= RSI_TURN_DELTA
+                        : out.rsiNow - out.rsiPrev >= RSI_TURN_DELTA;
+            }
+        }
+        out.turned = out.against && (out.emaBreak || out.rsiTurn);
+        return out;
     }
 
     private EarlyStopRule() {}
@@ -152,6 +235,31 @@ final class EarlyStopRule {
             long oppositeSignalAt,
             double[][] candles,
             boolean partialTpDone) {
+        return decide(enabled, longSide, entry, stop, price, openedAt, now, peakR, oppositeSignalAt,
+                candles, partialTpDone, null, null, false);
+    }
+
+    /**
+     * @param partialTpDone  50% 반익절을 마쳤는가(v1.5.6)
+     * @param strategyId     포지션을 연 매매기법 ID — null/모르는 값이면 여유·분할형
+     * @param candles5m      마감 5분봉(오래된 → 최신) — 없으면 기법별 조기 손절을 건너뛴다(v1.6.7)
+     * @param partialSlDone  50% 분할 조기 손절을 이미 했는가 — 여유형은 1회만(v1.6.7)
+     */
+    static Decision decide(
+            boolean enabled,
+            boolean longSide,
+            double entry,
+            double stop,
+            double price,
+            long openedAt,
+            long now,
+            double peakR,
+            long oppositeSignalAt,
+            double[][] candles,
+            boolean partialTpDone,
+            String strategyId,
+            double[][] candles5m,
+            boolean partialSlDone) {
         double r = rMultiple(longSide, entry, stop, price);
         if (!enabled) return Decision.no("off", "조기 손절 보호가 꺼져 있습니다.", r);
         if (!(entry > 0) || !(stop > 0) || !(price > 0)) return Decision.no("none", "진입가·손절가·현재가를 확인하지 못했습니다.", r);
@@ -161,8 +269,8 @@ final class EarlyStopRule {
 
         // 50% 반익절을 마쳤다면 남은 절반의 수익이 손실로 뒤집히기 전에 본절에서 지킨다(v1.5.6).
         if (partialTpDone && r <= 0.05 && r > -0.4) {
-            return new Decision(true, "partial-breakeven",
-                    String.format(Locale.US, "반익절 후 본절 보호 — 최대 +%.2fR → %.2fR", peakR, r), r);
+            return Decision.fire("partial-breakeven",
+                    String.format(Locale.US, "반익절 후 본절 보호 — 최대 +%.2fR → %.2fR", peakR, r), r, "full", null);
         }
 
         int n = candles == null ? 0 : candles.length;
@@ -172,7 +280,7 @@ final class EarlyStopRule {
             String reason = r > 0
                     ? String.format(Locale.US, "수익 중 반대 방향 시그널 — +%.2fR 확정", r)
                     : "반대 방향 시그널 감지";
-            return new Decision(true, "opposite-signal", reason, r);
+            return Decision.fire("opposite-signal", reason, r, "full", null);
         }
 
         // 마지막 마감 캔들이 진입 반대 방향으로 마감했는가
@@ -201,22 +309,42 @@ final class EarlyStopRule {
             boolean beyondEma = longSide ? last[3] < ema9 * (1 - EMA_BREAK_MARGIN) : last[3] > ema9 * (1 + EMA_BREAK_MARGIN);
             boolean inLoss = longSide ? last[3] < entry : last[3] > entry;
             if (against && strong && beyondEma && inLoss && r <= -0.1) {
-                return new Decision(true, "structure-break",
-                        "추세 구조 이탈 — " + (longSide ? "음봉" : "양봉") + " 마감이 진입가·EMA9을 함께 이탈", r);
+                return Decision.fire("structure-break",
+                        "추세 구조 이탈 — " + (longSide ? "음봉" : "양봉") + " 마감이 진입가·EMA9을 함께 이탈", r, "full", null);
             }
         }
 
         // 3) 본절 보호
         if (peakR >= 0.8 && r <= 0.05 && r > -0.4) {
-            return new Decision(true, "breakeven",
-                    String.format(Locale.US, "본절 보호 — 최대 +%.2fR → %.2fR", peakR, r), r);
+            return Decision.fire("breakeven",
+                    String.format(Locale.US, "본절 보호 — 최대 +%.2fR → %.2fR", peakR, r), r, "full", null);
+        }
+
+        // 3-b) 기법별 조기 손절(v1.6.7) — 15분·5분봉이 **동시에** 꺾였을 때만.
+        //      빠른형은 전량, 여유형은 50% 분할 1회(나머지는 원래 SL·구조 붕괴까지).
+        String profile = strategyProfile(strategyId);
+        double stopLine = "fast".equals(profile) ? STRATEGY_FAST_R : STRATEGY_LOOSE_R;
+        if (r <= stopLine) {
+            Turn turn15 = turnSignal(longSide, candles);
+            Turn turn5 = turnSignal(longSide, candles5m);
+            if (turn15.turned && turn5.turned) {
+                String how = "15분·5분봉 동시 모멘텀 꺾임";
+                if ("fast".equals(profile)) {
+                    return Decision.fire("strategy-early-full", "조기 손절(빠른형) — " + how, r,
+                            "full", "🛡 조기 손절(빠른형)");
+                }
+                if (!partialSlDone) {
+                    return Decision.fire("strategy-early-partial", "분할 손절 50% — " + how, r,
+                            "partial-50", "🛡 분할 손절(50%)");
+                }
+            }
         }
 
         // 4) 수익 트레일링 — +1.2R 이상 갔던 포지션이 고점 대비 40%(최소 0.5R)를 반납하고 반대로 마감
         if (peakR >= TRAIL_MIN_PEAK_R && r > 0 && lastAgainst
                 && peakR - r >= Math.max(TRAIL_MIN_GIVEBACK_R, peakR * TRAIL_GIVEBACK_RATIO)) {
-            return new Decision(true, "profit-trailing",
-                    String.format(Locale.US, "수익 트레일링 — 최대 +%.2fR → +%.2fR 되돌림", peakR, r), r);
+            return Decision.fire("profit-trailing",
+                    String.format(Locale.US, "수익 트레일링 — 최대 +%.2fR → +%.2fR 되돌림", peakR, r), r, "full", null);
         }
 
         // 5) 모멘텀 꺾임 익절 — +0.35R 이상 수익 중 반전봉·RSI 반전
@@ -237,8 +365,8 @@ final class EarlyStopRule {
             boolean strong = avgBody > 0 && body >= avgBody * MOMENTUM_BODY_MULT && body / last[3] >= MIN_BODY_PCT;
             boolean beyondEma = longSide ? last[3] < ema9 * (1 - EMA_BREAK_MARGIN) : last[3] > ema9 * (1 + EMA_BREAK_MARGIN);
             if (lastAgainst && strong && beyondEma) {
-                return new Decision(true, "momentum-reversal",
-                        "모멘텀 꺾임 — 강한 " + (longSide ? "음봉" : "양봉") + "이 EMA9을 이탈", r);
+                return Decision.fire("momentum-reversal",
+                        "모멘텀 꺾임 — 강한 " + (longSide ? "음봉" : "양봉") + "이 EMA9을 이탈", r, "full", null);
             }
 
             if (n >= RSI_PERIOD + 2) {
@@ -249,12 +377,12 @@ final class EarlyStopRule {
                 double rsiPrev = rsi[n - 2];
                 if (!Double.isNaN(rsiNow) && !Double.isNaN(rsiPrev)) {
                     if (longSide && rsiPrev >= RSI_HOT && lastAgainst && rsiNow <= rsiPrev - RSI_TURN_DELTA) {
-                        return new Decision(true, "momentum-reversal",
-                                String.format(Locale.US, "모멘텀 꺾임 — RSI %.0f 과열 뒤 음봉 마감 · RSI 하락", rsiPrev), r);
+                        return Decision.fire("momentum-reversal",
+                                String.format(Locale.US, "모멘텀 꺾임 — RSI %.0f 과열 뒤 음봉 마감 · RSI 하락", rsiPrev), r, "full", null);
                     }
                     if (!longSide && rsiPrev <= RSI_COLD && lastAgainst && rsiNow >= rsiPrev + RSI_TURN_DELTA) {
-                        return new Decision(true, "momentum-reversal",
-                                String.format(Locale.US, "모멘텀 꺾임 — RSI %.0f 과매도 뒤 양봉 마감 · RSI 상승", rsiPrev), r);
+                        return Decision.fire("momentum-reversal",
+                                String.format(Locale.US, "모멘텀 꺾임 — RSI %.0f 과매도 뒤 양봉 마감 · RSI 상승", rsiPrev), r, "full", null);
                     }
                 }
             }

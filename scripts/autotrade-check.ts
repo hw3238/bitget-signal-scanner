@@ -9,6 +9,7 @@
  * 4) 비트겟 계정 모드(v1.5.1): 통합계정(UTA v3) 자동 판별 · 주문·레버리지 페이로드 · 잔고/포지션 파싱 · 클래식 폴백.
  */
 import type { Signal } from '../src/engine/types';
+import { STRATEGIES } from '../src/engine/types';
 
 import { readFileSync } from 'node:fs';
 import {
@@ -95,11 +96,18 @@ import {
   EARLY_STOP_COOLDOWN_MS,
   EARLY_STOP_MIN_AGE_MS,
   EARLY_STOP_SIGNAL_MAX_AGE_MS,
+  FAST_STOP_STRATEGY_IDS,
+  LOOSE_STOP_STRATEGY_IDS,
+  PARTIAL_SL_SPLIT,
+  STRATEGY_STOP_FAST_R,
+  STRATEGY_STOP_LOOSE_R,
   earlyExitLogText,
   emaLast,
   evaluateEarlyExit,
   rsiSeries,
   rMultiple,
+  strategyStopProfileOf,
+  turnSignalOf,
   type EarlyExitCandle,
   type EarlyExitInput,
 } from '../src/lib/earlyStop';
@@ -1258,6 +1266,161 @@ check('v1.6.2 로그: 수익 구간은 🛡 조기 익절 · +R 표기', /🛡 �
 check('v1.6.2 로그: 손실 구간은 그대로 🛡 조기 손절', /🛡 조기 손절/.test(esLog) && !/조기 익절/.test(esLog));
 
 /* ------------------------------------------------------------------ *
+ * 12-c) v1.6.7 — 기법별 조기 손절 · 15분/5분봉 동시 확인 · 50% 분할 손절
+ * ------------------------------------------------------------------ */
+/** 15분·5분 둘 다 꺾인 봉 — 평평한 11봉 뒤 강한 음봉(EMA9 아래)이지만 종가는 진입가 위 */
+const heldBars: EarlyExitCandle[] = [
+  ...Array.from({ length: 11 }, (_, i) => ({ ts: esNow - (12 - i) * 900_000, open: 101.2, high: 101.3, low: 101.15, close: 101.25 })),
+  { ts: esNow - 900_000, open: 101.0, high: 101.05, low: 100.55, close: 100.6 },
+];
+const turned15 = heldBars;
+const turned5 = heldBars; // 같은 모양이면 5분봉에서도 EMA9 이탈·반대 마감
+/** 숏용 — 평평한 11봉 뒤 강한 양봉(EMA9 위)이지만 종가는 진입가 아래 */
+const heldBarsShort: EarlyExitCandle[] = [
+  ...Array.from({ length: 11 }, (_, i) => ({ ts: esNow - (12 - i) * 300_000, open: 98.9, high: 98.95, low: 98.85, close: 98.9 })),
+  { ts: esNow - 300_000, open: 99.1, high: 99.65, low: 99.05, close: 99.6 },
+];
+/** 5분봉은 아직 버티는 모양 — 마지막 봉이 양봉(반대 마감 아님) */
+const notTurned5: EarlyExitCandle[] = [
+  ...Array.from({ length: 11 }, (_, i) => flat(i)),
+  { ts: esNow - 300_000, open: 99.9, high: 100.1, low: 99.8, close: 100.05 },
+];
+
+check(
+  '기법 성격: 빠른형 4종 = 스윙·돌파형',
+  FAST_STOP_STRATEGY_IDS.join(',') === 'sweep-ob,trap-bar-fade,break-retest-20,momentum-climax',
+  FAST_STOP_STRATEGY_IDS.join('·'),
+);
+check(
+  '기법 성격: 여유형 3종 = 추세 지속형',
+  LOOSE_STOP_STRATEGY_IDS.join(',') === 'crt-fvg-cisd,ema-pullback-rsi,supertrend-donchian',
+  LOOSE_STOP_STRATEGY_IDS.join('·'),
+);
+const allIds = STRATEGIES.map((s) => s.id).sort();
+const listedIds = [...FAST_STOP_STRATEGY_IDS, ...LOOSE_STOP_STRATEGY_IDS].sort();
+check(
+  '기법 7종이 빠짐·중복 없이 두 성격으로 나뉜다',
+  allIds.length === 7 && listedIds.length === allIds.length && allIds.every((id, i) => id === listedIds[i]),
+  `${listedIds.join(',')}`,
+);
+check(
+  '기법 성격: 모르는 전략은 보수적으로 여유형',
+  strategyStopProfileOf(undefined) === 'loose' &&
+    strategyStopProfileOf('') === 'loose' &&
+    strategyStopProfileOf('manual-entry') === 'loose' &&
+    strategyStopProfileOf('sweep-ob') === 'fast' &&
+    strategyStopProfileOf('crt-fvg-cisd') === 'loose',
+);
+check(
+  'v1.6.7 상수: 빠른형 −0.25R · 여유형 −0.45R · 분할 50%',
+  STRATEGY_STOP_FAST_R === -0.25 && STRATEGY_STOP_LOOSE_R === -0.45 && PARTIAL_SL_SPLIT === 0.5,
+  `${STRATEGY_STOP_FAST_R} / ${STRATEGY_STOP_LOOSE_R} / ${PARTIAL_SL_SPLIT}`,
+);
+
+/* 꺾임 판단(한 타임프레임) */
+const turn15 = turnSignalOf(turned15, 'long');
+check('꺾임 판단: 15분봉 반대 마감 + EMA9 이탈 → 꺾임', turn15.turned && turn15.against && turn15.emaBreak, `${turn15.ema.toFixed(3)}`);
+check('꺾임 판단: 반대 마감이 아니면 꺾임 아님', !turnSignalOf(notTurned5, 'long').turned);
+check('꺾임 판단: 봉이 10개 미만이면 판단하지 않는다', !turnSignalOf(turned15.slice(0, 9), 'long').turned);
+const rsiOnly = turnSignalOf(barsFromCloses(rsiHotCloses), 'long');
+check(
+  '꺾임 판단: EMA9 위에 있어도 RSI(14) 2 이상 하락이면 꺾임',
+  rsiOnly.turned && !rsiOnly.emaBreak && rsiOnly.rsiTurn,
+  `RSI ${rsiOnly.rsiPrev.toFixed(1)} → ${rsiOnly.rsiNow.toFixed(1)} · EMAbreak ${rsiOnly.emaBreak}`,
+);
+check('꺾임 판단: 숏은 양봉 마감 + EMA9 위 이탈', turnSignalOf(candlesShort, 'short').turned);
+
+/* 빠른형 — −0.25R 이하 + 15분·5분 동시 꺾임 → 전량 */
+const fastInput: EarlyExitInput = {
+  ...momBase,
+  entry: 100,
+  stop: 98,
+  price: 99.4, // −0.30R
+  strategyId: 'sweep-ob',
+  candles: turned15,
+  candles5m: turned5,
+};
+const fastStop = evaluateEarlyExit(fastInput);
+check(
+  '빠른형: −0.30R + 15분·5분 동시 꺾임 → 즉시 전량 컷',
+  fastStop.exit && fastStop.code === 'strategy-early-full' && fastStop.action === 'full',
+  `${fastStop.code} · ${fastStop.action} · ${fastStop.reason}`,
+);
+check('빠른형: 사유에 15분·5분 동시·기법 이름', /15분·5분봉 동시/.test(fastStop.reason) && /스윕·OB/.test(fastStop.reason), fastStop.reason);
+check('빠른형: 태그가 🛡 조기 손절(빠른형)', fastStop.tag === '🛡 조기 손절(빠른형)', fastStop.tag);
+check(
+  '빠른형: 5분봉이 꺾이지 않으면 자르지 않는다(AND)',
+  !evaluateEarlyExit({ ...fastInput, candles5m: notTurned5 }).exit,
+  evaluateEarlyExit({ ...fastInput, candles5m: notTurned5 }).reason,
+);
+check(
+  '빠른형: 5분봉을 못 받았으면 건너뛴다(기존 규칙만)',
+  !evaluateEarlyExit({ ...fastInput, candles5m: [] }).exit,
+  evaluateEarlyExit({ ...fastInput, candles5m: [] }).reason,
+);
+check(
+  '빠른형: −0.25R 에 닿지 않으면(−0.20R) 자르지 않는다',
+  !evaluateEarlyExit({ ...fastInput, price: 99.6 }).exit,
+  evaluateEarlyExit({ ...fastInput, price: 99.6 }).reason,
+);
+
+/* 여유·분할형 — −0.45R 이하 + 동시 꺾임 → 50% 분할 1회 */
+const looseInput: EarlyExitInput = {
+  ...momBase,
+  entry: 100,
+  stop: 98,
+  price: 99.0, // −0.50R
+  strategyId: 'crt-fvg-cisd',
+  candles: turned15,
+  candles5m: turned5,
+};
+const looseStop = evaluateEarlyExit(looseInput);
+check(
+  '여유형: −0.50R + 동시 꺾임 → 50% 분할 손절',
+  looseStop.exit && looseStop.code === 'strategy-early-partial' && looseStop.action === 'partial-50',
+  `${looseStop.code} · ${looseStop.action} · ${looseStop.reason}`,
+);
+check('여유형: 태그가 🛡 분할 손절(50%)', looseStop.tag === '🛡 분할 손절(50%)', looseStop.tag);
+check(
+  '여유형: 이미 분할 손절했으면 더 자르지 않는다(나머지는 원래 SL)',
+  !evaluateEarlyExit({ ...looseInput, partialSlDone: true }).exit,
+  evaluateEarlyExit({ ...looseInput, partialSlDone: true }).reason,
+);
+check(
+  '여유형: −0.45R 에 닿지 않으면(−0.30R) 분할하지 않는다',
+  !evaluateEarlyExit({ ...looseInput, price: 99.4 }).exit,
+  evaluateEarlyExit({ ...looseInput, price: 99.4 }).reason,
+);
+check(
+  '전략 미상 포지션은 여유형으로 보수 처리(−0.50R → 50% 분할)',
+  evaluateEarlyExit({ ...looseInput, strategyId: undefined }).action === 'partial-50',
+);
+check(
+  '숏도 빠른형: −0.30R + 동시 꺾임 → 전량 컷',
+  (() => {
+    const d = evaluateEarlyExit({
+      ...fastInput,
+      side: 'short',
+      entry: 100,
+      stop: 102,
+      price: 100.6,
+      candles: heldBarsShort,
+      candles5m: heldBarsShort,
+    });
+    return d.exit && d.action === 'full' && d.code === 'strategy-early-full';
+  })(),
+);
+check(
+  'v1.6.7 로그: 빠른형은 🛡 조기 손절(빠른형) · 분할은 🛡 분할 손절(50%)',
+  /🛡 조기 손절\(빠른형\)/.test(
+    earlyExitLogText({ demo: false, base: 'BTC', side: 'long', qty: '0.01', reason: fastStop.reason, currentR: -0.3, entry: 100, code: fastStop.code }),
+  ) &&
+    /🛡 분할 손절\(50%\)/.test(
+      earlyExitLogText({ demo: false, base: 'BTC', side: 'long', qty: '0.005', reason: looseStop.reason, currentR: -0.5, entry: 100, code: looseStop.code }),
+    ),
+);
+
+/* ------------------------------------------------------------------ *
  * 13) v1.5.5 — 계좌 잔고 기준 주문(가용 잔고 캡) · 한글 오류 안내 · 자동 보정 기록
  * ------------------------------------------------------------------ */
 
@@ -1608,6 +1771,30 @@ check(
     /JSONArray plans = sortPlansByWinRate\(AutoTradeStore\.plans\(this\)\)/.test(serviceSrc) &&
     /optDouble\("winRate"/.test(serviceSrc) &&
     /optDouble\("exp"/.test(serviceSrc),
+);
+/* v1.6.7 — 네이티브도 5분봉·기법 ID·분할 손절 상태를 실제로 쓰는지(소스 계약) */
+check(
+  '네이티브: 조기 손절이 5분봉도 함께 조회한다',
+  /candlesClosed\(symbol, "5m"/.test(serviceSrc) && /EARLY_EXIT_5M_CANDLES/.test(serviceSrc),
+);
+check(
+  '네이티브: 진입 때 매매기법 ID를 포지션 기록에 남긴다',
+  /savePositionTarget\(this, upperSymbol \+ "\|" \+ side, entry, target, stop,\s*\n?\s*plan\.optString\("strategyId"/.test(serviceSrc),
+);
+check(
+  '네이티브: 분할 손절 상태(partialSlDone)를 읽고 50%만 청산한다',
+  /isPartialSlDone\(this, key\)/.test(serviceSrc) &&
+    /markPartialSlDone\(this, key\)/.test(serviceSrc) &&
+    /"partial-50"\.equals\(decision\.action\)/.test(serviceSrc) &&
+    /partialCloseQty\(symbol/.test(serviceSrc),
+);
+const storeSrc = readFileSync('android/app/src/main/java/com/hw3238/bitgetscanner/AutoTradeStore.java', 'utf8');
+check(
+  '네이티브 저장소: partial_sl_done 키 · 포지션 종료 시 정리 · 기법 ID 보존',
+  /K_PARTIAL_SL = "partial_sl_done"/.test(storeSrc) &&
+    /putString\(K_PARTIAL_SL, nextSl\.toString\(\)\)/.test(storeSrc) &&
+    /positionStrategyId/.test(storeSrc) &&
+    /id = prev == null \? "" : prev\.optString\("strategyId", ""\)/.test(storeSrc),
 );
 
 console.log('');

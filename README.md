@@ -8,7 +8,26 @@
 | --- | --- |
 | 웹 (GitHub Pages) | <https://hw3238.github.io/bitget-signal-scanner/> |
 | APK 다운로드 | <https://github.com/hw3238/bitget-signal-scanner/releases/latest/download/bitget-crt-scanner.apk> |
-| 현재 버전 | **v1.6.6** (versionCode 21 · 손절폭·추천 레버리지 기준 원복 · 감시 시그널 무조건 노출 · 본절 스탑로스 · 코인 전용) |
+| 현재 버전 | **v1.6.7** (versionCode 22 · 기법별 조기 손절 — 빠른형 −0.25R 전량 / 여유형 −0.45R 50% 분할 · 15분/5분봉 동시 확인) |
+
+## 🆕 v1.6.7 — 🛡 기법별 조기 손절 · 15분/5분봉 동시 꺾임
+
+- **매매기법 성격에 따라 조기 손절이 달라집니다.**
+  - **빠른 손절형** — `스윕·OB`(`sweep-ob`) · `트랩바·HTF`(`trap-bar-fade`) · `B&R 20`(`break-retest-20`) · `모멘텀·클라이맥스`(`momentum-climax`):
+    손실 **−0.25R 이하** + 15분·5분봉 동시 꺾임 → **즉시 전량 컷**.
+  - **여유·분할형** — `CRT·FVG·CISD`(`crt-fvg-cisd`) · `EMA 눌림·반등`(`ema-pullback-rsi`) · `ST·돈치안`(`supertrend-donchian`):
+    손실 **−0.45R 이하** + 동시 꺾임 → **50% 분할 손절 1회**, 나머지 절반은 원래 SL·구조 붕괴까지 유지.
+  - 전략 ID를 모르는 포지션(수동 진입·기록 없음)은 보수적으로 **여유·분할형**으로 판단합니다.
+- **15분봉 + 5분봉 AND 확인** — 기존에는 15분봉만 봤습니다. 이제 `BitgetApi.candlesClosed(symbol, "5m", …, 300_000L)` 로
+  5분 마감봉도 함께 읽어 **두 봉이 동시에** 진입 반대 방향으로 꺾였을 때만(각각 반대 마감 + EMA9 이탈 또는 RSI(14) 반전 2 이상) 발동합니다.
+  5분봉을 못 받으면 기법별 손절은 건너뛰고 기존 규칙(반대 시그널·구조 붕괴·본절 보호·모멘텀 익절·트레일링)만 적용합니다.
+- **50% 분할 손절 상태 관리** — `AutoTradeStore` 가 포지션 키별 `partial_sl_done` 을 저장해 한 포지션에서 1회만 실행하고,
+  포지션이 닫히면 정리합니다. 분할 수량은 `QtyStep` 으로 거래소 단위 내림 후 최소 수량·최소 금액($5)을 검사하고,
+  절반이 너무 작으면 분할하지 않고 원래 SL을 유지합니다.
+- **사람 말 사유** — 로그·푸시에 `🛡 조기 손절(빠른형)` / `🛡 분할 손절(50%)` 로 찍히고, 사유에 `15분·5분봉 동시 모멘텀 꺾임 · 기법 이름`이 붙습니다.
+- **웹/네이티브 동일 규칙** — `src/lib/earlyStop.ts` 에 `strategyId`·`candles5m`·`partialSlDone`·`action: 'full' | 'partial-50'` 를 같은 값으로 구현했고,
+  자동매매 안내(조기 손절 보호)와 전략 엔진 화면에 기법별 기준을 적었습니다.
+- **검증** — `check:autotrade` 386건 · `check:native` 5종 129건 · `check:stops` · `check:armed` · `check:cockpit` · `check:calc` · `check:settings` · `features-check` 통과. 버전 `1.6.7` · APK `versionCode 22`.
 
 ## 🆕 v1.6.6 — 📉 손절폭·추천 레버리지 기준 원복 (v1.6.2 값으로)
 

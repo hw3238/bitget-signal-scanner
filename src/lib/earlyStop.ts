@@ -15,6 +15,13 @@
  *   · 수익 트레일링(v1.6.2) — +1.2R 이상 갔던 포지션이 고점 대비 40%(최소 0.5R)를 되돌리고
  *     반대 방향으로 마감하면 남은 수익을 지키고 청산
  *
+ *  기법별 조기 손절(v1.6.7):
+ *   · 빠른 손절형 — `스윕·OB`·`트랩바·HTF`·`B&R 20`·`모멘텀·클라이맥스`
+ *     손실 −0.25R 이하 + **15분봉·5분봉이 동시에** 진입 반대 방향으로 꺾이면 즉시 전량 컷
+ *   · 여유·분할형 — `CRT·FVG·CISD`·`EMA 눌림·반등`·`ST·돈치안`
+ *     손실 −0.45R 이하 + 15분·5분 동시 꺾임이면 **50% 분할 손절 1회**, 나머지 절반은 원래 SL·구조 붕괴까지 유지
+ *   · 전략 ID를 모르는 포지션(수동 진입 등)은 보수적으로 여유·분할형으로 본다
+ *
  *  휩쏘 방지 원칙:
  *   · 진입 후 최소 2분은 건드리지 않는다(첫 흔들림 보호)
  *   · 마감된 캔들만 본다(진행 중 캔들의 꼬리로 판단하지 않음)
@@ -25,6 +32,7 @@
  *  네이티브(`AutoTradeService` + `EarlyStopRule.java`)가 같은 규칙으로 실제 청산을 하고,
  *  이 파일은 웹에서 같은 판단을 보여 주고 검증하기 위한 순수 함수다.
  */
+import { STRATEGY_BY_ID } from '../engine/types';
 import type { Side } from '../engine/types';
 
 export interface EarlyExitCandle {
@@ -54,8 +62,17 @@ export interface EarlyExitInput {
   oppositeSignalAt?: number;
   /** 50% 반익절을 이미 마쳤는가 — 본절 보호 기준을 +0.05R 로 강화(v1.5.6, 네이티브와 동일) */
   partialTpDone?: boolean;
-  /** 마감된 캔들 — 오래된 → 최신 순 */
+  /** 마감된 캔들 — 오래된 → 최신 순 (15분봉) */
   candles: EarlyExitCandle[];
+  /**
+   * v1.6.7 — 마감된 5분봉(오래된 → 최신 순).
+   * 15분봉과 **동시에** 꺾였을 때만 기법별 조기 손절을 발동한다. 없으면 기법별 조기 손절을 건너뛴다.
+   */
+  candles5m?: EarlyExitCandle[];
+  /** 포지션을 연 매매기법 ID(`sweep-ob` 등) — 모르면 여유·분할형으로 본다 */
+  strategyId?: string | null;
+  /** 이 포지션에서 50% 분할 조기 손절을 이미 했는가 — 여유형은 1회만 */
+  partialSlDone?: boolean;
 }
 
 export type EarlyExitCode =
@@ -68,7 +85,15 @@ export type EarlyExitCode =
   | 'breakeven'
   | 'partial-breakeven'
   | 'momentum-reversal'
-  | 'profit-trailing';
+  | 'profit-trailing'
+  | 'strategy-early-full'
+  | 'strategy-early-partial';
+
+/** 청산 실행 방식 — 네이티브가 수량을 정할 때 쓴다 */
+export type EarlyStopAction = 'none' | 'full' | 'partial-50';
+
+/** 매매기법 성격 — 빠른 손절형 / 여유·분할형 */
+export type StrategyStopProfile = 'fast' | 'loose';
 
 export interface EarlyExitDecision {
   exit: boolean;
@@ -77,6 +102,10 @@ export interface EarlyExitDecision {
   reason: string;
   /** 현재 손익 R */
   currentR: number;
+  /** 전량 청산(full) · 50% 분할(partial-50) · 없음(none) */
+  action: EarlyStopAction;
+  /** 로그 앞에 붙는 태그 — 기법별 손절은 사유가 한눈에 보이게 */
+  tag: string;
 }
 
 /** 진입 직후 휩쏘 보호 — 이 시간 동안은 조기 청산하지 않는다 */
@@ -108,6 +137,82 @@ const MIN_BODY_PCT = 0.0015;
 const EMA_BREAK_MARGIN = 0.0005;
 /** 수익 구간 판단이 필요한 지표 계산 최소 봉 수 */
 export const EARLY_EXIT_MIN_CANDLES = 16;
+
+/* ------------------------------------------------------------------ *
+ * 기법별 조기 손절 (v1.6.7)
+ * ------------------------------------------------------------------ */
+
+/** 빠른 손절형 — 스윕형·돌파형은 자리가 틀리면 바로 빠져야 손실이 작다 */
+export const FAST_STOP_STRATEGY_IDS = ['sweep-ob', 'trap-bar-fade', 'break-retest-20', 'momentum-climax'] as const;
+/** 여유·분할형 — 추세 지속형은 되돌림을 견디고 절반만 덜어낸다 */
+export const LOOSE_STOP_STRATEGY_IDS = ['crt-fvg-cisd', 'ema-pullback-rsi', 'supertrend-donchian'] as const;
+/** 빠른형 조기 손절 손실 기준 */
+export const STRATEGY_STOP_FAST_R = -0.25;
+/** 여유형(50% 분할) 조기 손절 손실 기준 */
+export const STRATEGY_STOP_LOOSE_R = -0.45;
+/** 분할 손절 비중 — 보유의 절반 */
+export const PARTIAL_SL_SPLIT = 0.5;
+/** 꺾임 판단에 필요한 최소 마감 봉 수(EMA9) */
+export const TURN_MIN_CANDLES = 10;
+
+/** 전략 ID → 손절 성격. 모르는 ID·미지정은 보수적으로 여유·분할형 */
+export function strategyStopProfileOf(strategyId?: string | null): StrategyStopProfile {
+  const id = (strategyId ?? '').trim();
+  if ((FAST_STOP_STRATEGY_IDS as readonly string[]).includes(id)) return 'fast';
+  return 'loose';
+}
+
+/** 사유 문구에 쓰는 기법 이름 — 모르면 '전략 미상' */
+export function strategyLabelOf(strategyId?: string | null): string {
+  const id = (strategyId ?? '').trim();
+  const meta = id ? STRATEGY_BY_ID[id] : undefined;
+  return meta ? meta.short : '전략 미상';
+}
+
+export interface TurnSignal {
+  /** 마지막 마감 봉이 진입 반대 방향 */
+  against: boolean;
+  /** 종가가 EMA9을 이탈 */
+  emaBreak: boolean;
+  /** RSI(14)가 반대 방향으로 전환(롱: 하락 · 숏: 상승) */
+  rsiTurn: boolean;
+  /** 꺾임 = 반대 마감 + (EMA9 이탈 또는 RSI 전환) */
+  turned: boolean;
+  ema: number;
+  rsiNow: number;
+  rsiPrev: number;
+}
+
+/**
+ * 한 타임프레임이 진입 반대 방향으로 **꺾였는지** 본다.
+ *  · 마감 봉만 사용하고, 롱은 음봉·숏은 양봉 마감을 요구한다.
+ *  · 그 위에 EMA9 이탈(0.05% 여유) 또는 RSI(14) 반전(2 이상) 중 하나를 요구해 잔물결을 거른다.
+ */
+export function turnSignalOf(candles: EarlyExitCandle[] | undefined, side: Side): TurnSignal {
+  const rows = candles ?? [];
+  const out: TurnSignal = { against: false, emaBreak: false, rsiTurn: false, turned: false, ema: 0, rsiNow: Number.NaN, rsiPrev: Number.NaN };
+  if (rows.length < TURN_MIN_CANDLES) return out;
+  const last = rows[rows.length - 1];
+  out.against = side === 'long' ? last.close < last.open : last.close > last.open;
+  out.ema = emaLast(rows.slice(-30).map((x) => x.close), 9);
+  out.emaBreak = out.ema > 0
+    ? side === 'long'
+      ? last.close < out.ema * (1 - EMA_BREAK_MARGIN)
+      : last.close > out.ema * (1 + EMA_BREAK_MARGIN)
+    : false;
+  if (rows.length >= RSI_PERIOD + 2) {
+    const rsi = rsiSeries(rows.map((x) => x.close), RSI_PERIOD);
+    out.rsiNow = rsi[rsi.length - 1];
+    out.rsiPrev = rsi[rsi.length - 2];
+    if (Number.isFinite(out.rsiNow) && Number.isFinite(out.rsiPrev)) {
+      out.rsiTurn = side === 'long'
+        ? out.rsiPrev - out.rsiNow >= RSI_TURN_DELTA
+        : out.rsiNow - out.rsiPrev >= RSI_TURN_DELTA;
+    }
+  }
+  out.turned = out.against && (out.emaBreak || out.rsiTurn);
+  return out;
+}
 
 /** 손익 R — 진입가·손절가로 정규화한 현재 손익(롱: +가 이익) */
 export function rMultiple(side: Side, entry: number, stop: number, price: number): number {
@@ -162,7 +267,23 @@ export function rsiSeries(values: number[], period = RSI_PERIOD): number[] {
 export function evaluateEarlyExit(input: EarlyExitInput): EarlyExitDecision {
   const { side, entry, stop, price, openedAt, now } = input;
   const currentR = rMultiple(side, entry, stop, price);
-  const no = (code: EarlyExitCode, reason: string): EarlyExitDecision => ({ exit: false, code, reason, currentR });
+  /** 전량 청산 결정 — 태그는 손익 부호에 맞춘다 */
+  const fire = (code: EarlyExitCode, reason: string, action: EarlyStopAction = 'full', tag?: string): EarlyExitDecision => ({
+    exit: true,
+    code,
+    reason,
+    currentR,
+    action,
+    tag: tag ?? (currentR > 0 ? '🛡 조기 익절' : '🛡 조기 손절'),
+  });
+  const no = (code: EarlyExitCode, reason: string): EarlyExitDecision => ({
+    exit: false,
+    code,
+    reason,
+    currentR,
+    action: 'none',
+    tag: '',
+  });
 
   if (!input.enabled) return no('off', '조기 손절 보호가 꺼져 있습니다.');
   if (!(entry > 0) || !(stop > 0) || !(price > 0)) return no('none', '진입가·손절가·현재가를 확인하지 못했습니다.');
@@ -174,26 +295,22 @@ export function evaluateEarlyExit(input: EarlyExitInput): EarlyExitDecision {
   /* 0) 반익절 후 본절 보호 — 남은 절반이 손실로 뒤집히기 전에 본절에서 지킨다(v1.5.6) */
   const peak = Number(input.peakR ?? 0);
   if (input.partialTpDone === true && currentR <= 0.05 && currentR > -0.4) {
-    return {
-      exit: true,
-      code: 'partial-breakeven',
-      reason: `반익절 후 본절 보호 — 최대 +${peak.toFixed(2)}R → ${currentR.toFixed(2)}R`,
-      currentR,
-    };
+    return fire(
+      'partial-breakeven',
+      `반익절 후 본절 보호 — 최대 +${peak.toFixed(2)}R → ${currentR.toFixed(2)}R`,
+    );
   }
 
   /* 1) 반대 방향 시그널 — 진입 뒤에 포착된 것만. v1.6.2 부터 수익 구간도 수익 확정 */
   const signalAt = Number(input.oppositeSignalAt ?? 0);
   if (signalAt > openedAt && now - signalAt <= EARLY_STOP_SIGNAL_MAX_AGE_MS) {
     const inProfit = currentR > 0;
-    return {
-      exit: true,
-      code: 'opposite-signal',
-      reason: inProfit
+    return fire(
+      'opposite-signal',
+      inProfit
         ? `수익 중 반대 방향 시그널 — +${currentR.toFixed(2)}R 확정`
         : '반대 방향 시그널 감지',
-      currentR,
-    };
+    );
   }
 
   const candles = input.candles ?? [];
@@ -213,18 +330,39 @@ export function evaluateEarlyExit(input: EarlyExitInput): EarlyExitDecision {
     const beyondEma = side === 'long' ? c.close < ema * (1 - EMA_BREAK_MARGIN) : c.close > ema * (1 + EMA_BREAK_MARGIN);
     const inLoss = side === 'long' ? c.close < entry : c.close > entry;
     if (against && strong && beyondEma && inLoss && currentR <= -0.1) {
-      return {
-        exit: true,
-        code: 'structure-break',
-        reason: `추세 구조 이탈 — ${side === 'long' ? '음봉' : '양봉'} 마감이 진입가·EMA9을 함께 이탈`,
-        currentR,
-      };
+      return fire(
+        'structure-break',
+        `추세 구조 이탈 — ${side === 'long' ? '음봉' : '양봉'} 마감이 진입가·EMA9을 함께 이탈`,
+      );
     }
   }
 
   /* 3) 본절 보호 — +0.8R 이상 갔던 포지션이 본절 부근으로 되돌아옴 */
   if (peak >= 0.8 && currentR <= 0.05 && currentR > -0.4) {
-    return { exit: true, code: 'breakeven', reason: `본절 보호 — 최대 +${peak.toFixed(2)}R → ${currentR.toFixed(2)}R`, currentR };
+    return fire('breakeven', `본절 보호 — 최대 +${peak.toFixed(2)}R → ${currentR.toFixed(2)}R`);
+  }
+
+  /*
+   * 3-b) 기법별 조기 손절 (v1.6.7)
+   *   빠른 손절형 — −0.25R 이하 + 15분·5분봉 동시 꺾임 → 전량 컷
+   *   여유·분할형 — −0.45R 이하 + 15분·5분봉 동시 꺾임 → 50% 분할 손절 1회(나머지는 원래 SL·구조 붕괴까지)
+   *   · 5분봉을 못 받았으면 동시 확인이 불가능하므로 건너뛴다(기존 규칙만 적용).
+   */
+  const profile = strategyStopProfileOf(input.strategyId);
+  const stopLine = profile === 'fast' ? STRATEGY_STOP_FAST_R : STRATEGY_STOP_LOOSE_R;
+  if (currentR <= stopLine) {
+    const turn15 = turnSignalOf(candles, side);
+    const turn5 = turnSignalOf(input.candles5m, side);
+    if (turn15.turned && turn5.turned) {
+      const label = strategyLabelOf(input.strategyId);
+      const how = `15분·5분봉 동시 모멘텀 꺾임 · ${label}`;
+      if (profile === 'fast') {
+        return fire('strategy-early-full', `조기 손절(빠른형) — ${how}`, 'full', '🛡 조기 손절(빠른형)');
+      }
+      if (input.partialSlDone !== true) {
+        return fire('strategy-early-partial', `분할 손절 50% — ${how}`, 'partial-50', '🛡 분할 손절(50%)');
+      }
+    }
   }
 
   /* 4) 수익 트레일링 — +1.2R 이상 갔던 포지션이 고점 대비 40%(최소 0.5R)를 반납하고 반대로 마감 */
@@ -234,12 +372,10 @@ export function evaluateEarlyExit(input: EarlyExitInput): EarlyExitDecision {
     lastAgainst &&
     peak - currentR >= Math.max(EARLY_EXIT_TRAIL_MIN_GIVEBACK_R, peak * EARLY_EXIT_TRAIL_GIVEBACK_RATIO)
   ) {
-    return {
-      exit: true,
-      code: 'profit-trailing',
-      reason: `수익 트레일링 — 최대 +${peak.toFixed(2)}R → +${currentR.toFixed(2)}R 되돌림`,
-      currentR,
-    };
+    return fire(
+      'profit-trailing',
+      `수익 트레일링 — 최대 +${peak.toFixed(2)}R → +${currentR.toFixed(2)}R 되돌림`,
+    );
   }
 
   /* 5) 모멘텀 꺾임 익절 — +0.35R 이상 수익 중 반전봉·RSI 반전 */
@@ -252,12 +388,10 @@ export function evaluateEarlyExit(input: EarlyExitInput): EarlyExitDecision {
     const ema = emaLast(candles.slice(-30).map((x) => x.close), 9);
     const beyondEma = side === 'long' ? c.close < ema * (1 - EMA_BREAK_MARGIN) : c.close > ema * (1 + EMA_BREAK_MARGIN);
     if (lastAgainst && strong && beyondEma) {
-      return {
-        exit: true,
-        code: 'momentum-reversal',
-        reason: `모멘텀 꺾임 — 강한 ${side === 'long' ? '음봉' : '양봉'}이 EMA9을 이탈`,
-        currentR,
-      };
+      return fire(
+        'momentum-reversal',
+        `모멘텀 꺾임 — 강한 ${side === 'long' ? '음봉' : '양봉'}이 EMA9을 이탈`,
+      );
     }
 
     if (candles.length >= RSI_PERIOD + 2) {
@@ -266,20 +400,16 @@ export function evaluateEarlyExit(input: EarlyExitInput): EarlyExitDecision {
       const rsiPrev = rsi[rsi.length - 2];
       if (Number.isFinite(rsiNow) && Number.isFinite(rsiPrev)) {
         if (side === 'long' && rsiPrev >= RSI_HOT && lastAgainst && rsiNow <= rsiPrev - RSI_TURN_DELTA) {
-          return {
-            exit: true,
-            code: 'momentum-reversal',
-            reason: `모멘텀 꺾임 — RSI ${rsiPrev.toFixed(0)} 과열 뒤 음봉 마감 · RSI 하락`,
-            currentR,
-          };
+          return fire(
+            'momentum-reversal',
+            `모멘텀 꺾임 — RSI ${rsiPrev.toFixed(0)} 과열 뒤 음봉 마감 · RSI 하락`,
+          );
         }
         if (side === 'short' && rsiPrev <= RSI_COLD && lastAgainst && rsiNow >= rsiPrev + RSI_TURN_DELTA) {
-          return {
-            exit: true,
-            code: 'momentum-reversal',
-            reason: `모멘텀 꺾임 — RSI ${rsiPrev.toFixed(0)} 과매도 뒤 양봉 마감 · RSI 상승`,
-            currentR,
-          };
+          return fire(
+            'momentum-reversal',
+            `모멘텀 꺾임 — RSI ${rsiPrev.toFixed(0)} 과매도 뒤 양봉 마감 · RSI 상승`,
+          );
         }
       }
     }
@@ -300,10 +430,19 @@ export function earlyExitLogText(args: {
   reason: string;
   currentR: number;
   entry: number;
+  /** 결정 코드 — 기법별 손절이면 태그를 '(빠른형)'·'분할 손절(50%)' 로 구분한다(v1.6.7) */
+  code?: EarlyExitCode;
 }): string {
   const label = args.demo ? '[모의]' : '[실거래]';
   const r = Number.isFinite(args.currentR) ? args.currentR.toFixed(2) : '0.00';
-  const tag = args.currentR > 0 ? '🛡 조기 익절' : '🛡 조기 손절';
+  const tag =
+    args.code === 'strategy-early-full'
+      ? '🛡 조기 손절(빠른형)'
+      : args.code === 'strategy-early-partial'
+        ? '🛡 분할 손절(50%)'
+        : args.currentR > 0
+          ? '🛡 조기 익절'
+          : '🛡 조기 손절';
   const rText = args.currentR > 0 ? `+${r}R` : `${r}R`;
   return `${tag} ${label} ${args.base} ${args.side === 'long' ? '롱' : '숏'} ${args.qty} @ ${args.entry} — ${args.reason} · ${rText}`;
 }

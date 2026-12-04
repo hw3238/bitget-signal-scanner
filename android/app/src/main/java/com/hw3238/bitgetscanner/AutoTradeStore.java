@@ -52,6 +52,8 @@ public final class AutoTradeStore {
     private static final String K_TARGETS = "position_targets";
     /** 50% 반익절을 마친 포지션 키(`SYMBOL|side`) — 중복 실행 방지(v1.5.6) */
     private static final String K_PARTIAL = "partial_tp_done";
+    /** 50% 분할 조기 손절을 마친 포지션 키 — 여유형은 포지션당 1회만(v1.6.7) */
+    private static final String K_PARTIAL_SL = "partial_sl_done";
 
     private static final int LOG_LIMIT = 40;
     private static final int TRADED_LIMIT = 200;
@@ -111,6 +113,7 @@ public final class AutoTradeStore {
             .remove(K_ACCOUNT_MODE)
             .remove(K_TARGETS)
             .remove(K_PARTIAL)
+            .remove(K_PARTIAL_SL)
             .putBoolean(K_RUNNING, false)
             .apply();
     }
@@ -344,6 +347,16 @@ public final class AutoTradeStore {
      *  · 거래소 포지션에 TP/SL 이 남아 있으면 그 값을 우선 쓰고, 비어 있을 때 이 기록을 쓴다.
      */
     public static void savePositionTarget(Context context, String posKey, double entry, double target, double stop) {
+        savePositionTarget(context, posKey, entry, target, stop, null);
+    }
+
+    /**
+     * 진입 성공 시 목표가·손절가·**매매기법 ID**를 함께 저장한다(v1.6.7).
+     *  · strategyId 가 비어 있으면 기존에 저장된 값을 유지한다(본절 재저장 때 잃지 않게).
+     *  · 기법별 조기 손절(빠른형/여유형)이 이 값을 읽는다.
+     */
+    public static void savePositionTarget(
+            Context context, String posKey, double entry, double target, double stop, String strategyId) {
         if (posKey == null || posKey.isEmpty()) return;
         try {
             JSONObject box = new JSONObject(prefs(context).getString(K_TARGETS, "{}"));
@@ -352,6 +365,12 @@ public final class AutoTradeStore {
             row.put("target", target);
             row.put("stop", stop);
             row.put("at", System.currentTimeMillis());
+            String id = strategyId == null ? "" : strategyId.trim();
+            if (id.isEmpty()) {
+                JSONObject prev = box.optJSONObject(posKey);
+                id = prev == null ? "" : prev.optString("strategyId", "");
+            }
+            if (!id.isEmpty()) row.put("strategyId", id);
             box.put(posKey, row);
             // 오래된 기록부터 버려 40개만 유지한다(청산된 포지션 기록이 쌓이지 않게).
             while (box.length() > TARGET_LIMIT) {
@@ -384,6 +403,31 @@ public final class AutoTradeStore {
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    /** 포지션을 연 매매기법 ID — 모르면 빈 문자열(기법별 조기 손절은 여유형으로 본다) */
+    public static String positionStrategyId(Context context, String posKey) {
+        JSONObject row = positionTarget(context, posKey);
+        return row == null ? "" : row.optString("strategyId", "");
+    }
+
+    /** 50% 분할 조기 손절을 마친 포지션 키 — 중복 실행 방지(v1.6.7) */
+    public static boolean isPartialSlDone(Context context, String posKey) {
+        if (posKey == null || posKey.isEmpty()) return false;
+        JSONArray arr = array(prefs(context).getString(K_PARTIAL_SL, ""));
+        for (int i = 0; i < arr.length(); i++) {
+            if (posKey.equals(arr.optString(i))) return true;
+        }
+        return false;
+    }
+
+    public static void markPartialSlDone(Context context, String posKey) {
+        if (posKey == null || posKey.isEmpty() || isPartialSlDone(context, posKey)) return;
+        JSONArray arr = array(prefs(context).getString(K_PARTIAL_SL, ""));
+        JSONArray next = new JSONArray();
+        next.put(posKey);
+        for (int i = 0; i < arr.length() && next.length() < PARTIAL_LIMIT; i++) next.put(arr.opt(i));
+        prefs(context).edit().putString(K_PARTIAL_SL, next.toString()).apply();
     }
 
     /** 50% 반익절을 마친 포지션 키 — 중복 실행 방지 */
@@ -434,11 +478,19 @@ public final class AutoTradeStore {
                 if (alive != null && alive.contains(key)) nextArr.put(key);
                 else changed = true;
             }
+            JSONArray slArr = array(prefs(context).getString(K_PARTIAL_SL, ""));
+            JSONArray nextSl = new JSONArray();
+            for (int i = 0; i < slArr.length(); i++) {
+                String key = slArr.optString(i);
+                if (alive != null && alive.contains(key)) nextSl.put(key);
+                else changed = true;
+            }
             if (!changed) return;
             prefs(context)
                 .edit()
                 .putString(K_TARGETS, nextBox.toString())
                 .putString(K_PARTIAL, nextArr.toString())
+                .putString(K_PARTIAL_SL, nextSl.toString())
                 .apply();
         } catch (Exception ignored) {
             /* 정리는 다음 주기에 다시 시도한다 */
@@ -564,6 +616,7 @@ public final class AutoTradeStore {
             out.put("maxPositions", config.optInt("maxPositions", 2));
             out.put("partialTp", config.optBoolean("partialTp", true));
             out.put("partialTpDone", partialTpDone(context));
+            out.put("partialSlDone", array(prefs(context).getString(K_PARTIAL_SL, "")));
             out.put("log", logs(context));
         } catch (Exception ignored) {}
         return out;

@@ -711,7 +711,7 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
             </div>
             <em>
               {draft.earlyStop
-                ? 'SL 전 반대 시그널·추세 붕괴 조기 손절 + 수익 중 모멘텀 반전 익절·고점 대비 트레일링 청산까지 함께 보호 · 진입 2분은 보호'
+                ? 'SL 전 반대 시그널·추세 붕괴 손절 + 수익 중 모멘텀 반전·트레일링 청산 · 기법별로 빠른형은 −0.25R 전량, 여유형은 −0.45R 50% 분할(둘 다 15분·5분봉 동시 꺾임 확인) · 진입 2분 보호'
                 : '손절가는 거래소에 맡기고 SL에서만 청산합니다'}
             </em>
           </div>

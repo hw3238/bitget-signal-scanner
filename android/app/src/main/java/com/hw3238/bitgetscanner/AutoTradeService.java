@@ -62,6 +62,11 @@ public class AutoTradeService extends Service {
      * 최소 16봉이 필요하다. 여유를 두고 40봉을 받아 EMA9·RSI·평균 몸통을 모두 채운다(v1.6.2).
      */
     private static final int EARLY_EXIT_CANDLES = 40;
+    /**
+     * 조기 손절 판단용 5분 마감 캔들 수 — 15분봉과 **동시** 꺾임을 확인한다(v1.6.7).
+     *  · 40봉(200분)이면 EMA9·RSI(14)·평균 몸통을 모두 채운다.
+     */
+    private static final int EARLY_EXIT_5M_CANDLES = 40;
 
     private HandlerThread workerThread;
     private Handler worker;
@@ -424,7 +429,9 @@ public class AutoTradeService extends Service {
                 }
                 AutoTradeStore.markTraded(this, key);
                 // 💰 감시 목록이 사라져도 반익절 판단에 쓸 수 있게 이 포지션의 목표/손절을 남긴다(v1.5.6)
-                AutoTradeStore.savePositionTarget(this, upperSymbol + "|" + side, entry, target, stop);
+                // 🛡 v1.6.7 — 매매기법 ID도 함께 남겨 기법별 조기 손절(빠른형/여유형)이 읽게 한다.
+                AutoTradeStore.savePositionTarget(this, upperSymbol + "|" + side, entry, target, stop,
+                        plan.optString("strategyId", ""));
                 openPositions += 1;
                 heldSymbols.add(upperSymbol);
                 heldSides.add(upperSymbol + "|" + side);
@@ -518,24 +525,54 @@ public class AutoTradeService extends Service {
             } catch (Exception ignored) {
                 /* 캔들을 못 읽으면 반대 시그널·본절 보호만으로 판단한다 */
             }
+            double[][] candles5m = new double[0][];
+            try {
+                // v1.6.7 — 기법별 조기 손절은 15분과 **5분이 동시에** 꺾여야 발동한다.
+                //   5분봉을 못 받으면 동시 확인이 불가능하므로 기법별 손절은 건너뛴다(기존 규칙만).
+                candles5m = BitgetApi.candlesClosed(symbol, "5m", EARLY_EXIT_5M_CANDLES, 300_000L);
+            } catch (Exception ignored) {
+                /* 5분봉 실패 — 15분봉 규칙만 적용 */
+            }
+
+            // 매매기법 ID — 진입 때 저장한 값. 감시 목록이 남아 있으면 그것도 참고한다(수동 진입은 없음 → 여유형).
+            String strategyId = AutoTradeStore.positionStrategyId(this, key);
+            if (strategyId == null || strategyId.isEmpty()) strategyId = planStrategyIdFor(symbol, holdSide);
 
             EarlyStopRule.Decision decision = EarlyStopRule.decide(
                     enabled, longSide, entry, stop, price, openedAt, now, peak, oppositeAt, candles,
-                    AutoTradeStore.isPartialTpDone(this, key));
+                    AutoTradeStore.isPartialTpDone(this, key),
+                    strategyId, candles5m, AutoTradeStore.isPartialSlDone(this, key));
             if (!decision.exit) continue;
 
             String size = trim(p.optDouble("total", 0));
             if (size.isEmpty()) continue;
             String base = symbol.replace("USDT", "");
+            // 🛡 v1.6.7 — 여유·분할형은 50%만 덜어내고 나머지는 원래 SL·구조 붕괴까지 들고 간다.
+            boolean partial = "partial-50".equals(decision.action);
+            if (partial) {
+                String half = partialCloseQty(symbol, p.optDouble("total", 0), price);
+                if (half.isEmpty()) {
+                    logPartialOnce(key + "|sl", base + " 분할 손절 보류 — 50% 수량이 거래소 최소 주문 단위보다 작아 건너뜁니다(원래 손절가 유지).");
+                    continue;
+                }
+                size = half;
+            }
             String oid = "ce" + Integer.toHexString(key.hashCode())
                     + Long.toHexString(now % 10_000_000L);
             if (oid.length() > 36) oid = oid.substring(0, 36);
             try {
                 BitgetApi.closePosition(keys, symbol, holdSide, size, posMode, null, oid);
                 lastExitAt.put(key, now);
-                closed.add(key);
-                // 수익 구간이면 '조기 익절', 손실 구간이면 '조기 손절' — 로그·푸시에서 한눈에 구분(v1.6.2)
-                String tag = decision.currentR > 0 ? "🛡 조기 익절" : "🛡 조기 손절";
+                if (partial) {
+                    // 분할 손절은 포지션당 1회 — 남은 절반은 원래 손절가·구조 붕괴 규칙이 계속 지킨다.
+                    AutoTradeStore.markPartialSlDone(this, key);
+                } else {
+                    closed.add(key);
+                }
+                // 수익 구간이면 '조기 익절', 손실 구간이면 '조기 손절' — 기법 손절은 결정이 준 태그를 쓴다(v1.6.7)
+                String tag = decision.tag != null && !decision.tag.isEmpty()
+                        ? decision.tag
+                        : (decision.currentR > 0 ? "🛡 조기 익절" : "🛡 조기 손절");
                 String rText = String.format(Locale.US, "%s%.2fR", decision.currentR > 0 ? "+" : "", decision.currentR);
                 String text = String.format(Locale.US,
                         "%s %s %s %s %s @ %s — %s · %s",
@@ -547,17 +584,53 @@ public class AutoTradeService extends Service {
                         trim(entry),
                         decision.reason,
                         rText);
-                AutoTradeStore.addLog(this, "exit", text);
+                AutoTradeStore.addLog(this, partial ? "partial" : "exit", text);
                 notifySignal(tag, text);
             } catch (Exception e) {
                 // 실패해도 5분은 조용히 — 같은 오류로 매 주기 폭주하지 않게.
                 lastExitAt.put(key, now);
-                AutoTradeStore.addLog(this, "error", base + " 조기 손절 실패 — " + friendly(e));
+                AutoTradeStore.addLog(this, "error", base + (partial ? " 분할 손절 실패 — " : " 조기 손절 실패 — ") + friendly(e));
             }
         }
 
         peakR.keySet().retainAll(alive);
         return closed;
+    }
+
+    /**
+     * 감시 목록(plans)에서 같은 종목·방향의 매매기법 ID를 찾는다 — 진입 기록이 사라졌을 때의 보조.
+     *  · 없으면 빈 문자열 → 기법별 조기 손절은 보수적으로 여유·분할형으로 판단한다.
+     */
+    private String planStrategyIdFor(String symbol, String holdSide) {
+        JSONArray plans = AutoTradeStore.plans(this);
+        for (int i = 0; i < plans.length(); i++) {
+            JSONObject plan = plans.optJSONObject(i);
+            if (plan == null) continue;
+            if (!symbol.equalsIgnoreCase(plan.optString("symbol", ""))) continue;
+            if (!holdSide.equalsIgnoreCase(plan.optString("side", ""))) continue;
+            String id = plan.optString("strategyId", "");
+            if (!id.isEmpty()) return id;
+        }
+        return "";
+    }
+
+    /**
+     * 50% 분할 손절 수량 — 거래소 수량 단위로 내리고, 최소 수량·최소 금액($5)을 검사한다(v1.6.7).
+     *  · 계약 단위를 모르거나 절반이 최소 주문보다 작으면 빈 문자열 → 분할하지 않고 원래 SL 유지.
+     *  · 남는 절반도 최소 수량을 못 채우면 분할하지 않는다(반쪽만 남는 상황 방지).
+     */
+    private String partialCloseQty(String symbol, double total, double price) {
+        if (!(total > 0)) return "";
+        BitgetApi.ContractLimits lim = BitgetApi.contractLimits(symbol);
+        if (lim == null) return "";
+        String qty = QtyStep.floor(total * EarlyStopRule.PARTIAL_SL_SPLIT, lim.volumePlace, lim.sizeMultiplier);
+        double qtyNum = PartialTpRule.num(qty);
+        if (!(qtyNum > 0)) return "";
+        if (lim.minTradeNum > 0 && qtyNum < lim.minTradeNum - 1e-12) return "";
+        if (lim.minTradeUSDT > 0 && price > 0 && qtyNum * price < lim.minTradeUSDT - 1e-9) return "";
+        double remain = total - qtyNum;
+        if (remain > 1e-12 && lim.minTradeNum > 0 && remain < lim.minTradeNum - 1e-12) return "";
+        return qty;
     }
 
     /* ------------------------------------------------------------------ *

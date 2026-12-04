@@ -193,6 +193,78 @@ public final class EarlyStopRuleTest {
                 true, true, 98, 96, 100.5, opened, now, 0, 0, fewBars, false);
         check("봉이 15개 미만이면 모멘텀 판단을 건너뛴다(구조·본절만)", !few.exit, few.reason);
 
+        /* 7) v1.6.7 — 기법별 조기 손절 · 15분/5분 동시 확인 · 50% 분할 */
+        check("기법 성격: 밑줄 없이 빠른형 4종 · 나머지·미상은 여유형",
+                "fast".equals(EarlyStopRule.strategyProfile("sweep-ob"))
+                        && "fast".equals(EarlyStopRule.strategyProfile("trap-bar-fade"))
+                        && "fast".equals(EarlyStopRule.strategyProfile("break-retest-20"))
+                        && "fast".equals(EarlyStopRule.strategyProfile("momentum-climax"))
+                        && "loose".equals(EarlyStopRule.strategyProfile("crt-fvg-cisd"))
+                        && "loose".equals(EarlyStopRule.strategyProfile("ema-pullback-rsi"))
+                        && "loose".equals(EarlyStopRule.strategyProfile("supertrend-donchian"))
+                        && "loose".equals(EarlyStopRule.strategyProfile(null))
+                        && "loose".equals(EarlyStopRule.strategyProfile("manual")),
+                "");
+        check("v1.6.7 상수: −0.25R · −0.45R · 50%",
+                EarlyStopRule.STRATEGY_FAST_R == -0.25 && EarlyStopRule.STRATEGY_LOOSE_R == -0.45
+                        && EarlyStopRule.PARTIAL_SL_SPLIT == 0.5,
+                EarlyStopRule.STRATEGY_FAST_R + " / " + EarlyStopRule.STRATEGY_LOOSE_R);
+
+        /* 15분·5분 둘 다 꺾인 봉 — 종가는 진입가 위(구조 붕괴보다 먼저 기법 손절을 본다) */
+        double[][] heldLong = append(flat(11, 101.2, 101.25), 101.0, 100.6);
+        double[][] heldShort = append(flat(11, 98.9, 98.9), 99.1, 99.6);
+        double[][] notTurned = append(flat(11, 99.8, 99.9), 99.9, 100.05);
+
+        EarlyStopRule.Turn t15 = EarlyStopRule.turnSignal(true, heldLong);
+        check("꺾임 판단: 반대 마감 + EMA9 이탈", t15.turned && t15.against && t15.emaBreak,
+                String.format(java.util.Locale.US, "ema %.3f", t15.ema));
+        check("꺾임 판단: 반대 마감이 아니면 꺾임 아님", !EarlyStopRule.turnSignal(true, notTurned).turned, "");
+        check("꺾임 판단: 봉 10개 미만이면 판단 안 함",
+                !EarlyStopRule.turnSignal(true, flat(9, 100, 99)).turned, "");
+        check("꺾임 판단: 숏은 양봉 마감 + EMA9 위 이탈", EarlyStopRule.turnSignal(false, heldShort).turned, "");
+
+        /* 빠른형 — −0.25R 이하 + 동시 꺾임 → 전량 */
+        EarlyStopRule.Decision fastStop = EarlyStopRule.decide(
+                true, true, 100, 98, 99.4, opened, now, 0, 0, heldLong, false,
+                "sweep-ob", heldLong, false);
+        check("빠른형: −0.30R + 동시 꺾임 → 전량 컷",
+                fastStop.exit && "strategy-early-full".equals(fastStop.code) && "full".equals(fastStop.action),
+                fastStop.code + " " + fastStop.reason);
+        check("빠른형: 태그 🛡 조기 손절(빠른형)",
+                "🛡 조기 손절(빠른형)".equals(fastStop.tag), fastStop.tag);
+        check("빠른형: 5분봉이 안 꺾이면 자르지 않는다(AND)",
+                !EarlyStopRule.decide(true, true, 100, 98, 99.4, opened, now, 0, 0, heldLong, false,
+                        "sweep-ob", notTurned, false).exit, "");
+        check("빠른형: 5분봉이 없으면 건너뛴다",
+                !EarlyStopRule.decide(true, true, 100, 98, 99.4, opened, now, 0, 0, heldLong, false,
+                        "sweep-ob", new double[0][], false).exit, "");
+        check("빠른형: −0.25R 에 못 미치면(−0.20R) 자르지 않는다",
+                !EarlyStopRule.decide(true, true, 100, 98, 99.6, opened, now, 0, 0, heldLong, false,
+                        "sweep-ob", heldLong, false).exit, "");
+
+        /* 여유·분할형 — −0.45R 이하 + 동시 꺾임 → 50% 1회 */
+        EarlyStopRule.Decision looseStop = EarlyStopRule.decide(
+                true, true, 100, 98, 99.0, opened, now, 0, 0, heldLong, false,
+                "crt-fvg-cisd", heldLong, false);
+        check("여유형: −0.50R + 동시 꺾임 → 50% 분할 손절",
+                looseStop.exit && "strategy-early-partial".equals(looseStop.code) && "partial-50".equals(looseStop.action),
+                looseStop.code + " " + looseStop.reason);
+        check("여유형: 태그 🛡 분할 손절(50%)", "🛡 분할 손절(50%)".equals(looseStop.tag), looseStop.tag);
+        check("여유형: 이미 분할했으면 더 자르지 않는다",
+                !EarlyStopRule.decide(true, true, 100, 98, 99.0, opened, now, 0, 0, heldLong, false,
+                        "crt-fvg-cisd", heldLong, true).exit, "");
+        check("여유형: −0.45R 에 못 미치면(−0.30R) 분할하지 않는다",
+                !EarlyStopRule.decide(true, true, 100, 98, 99.4, opened, now, 0, 0, heldLong, false,
+                        "crt-fvg-cisd", heldLong, false).exit, "");
+        check("전략 미상은 여유형으로 보수 처리(−0.50R → 50%)",
+                "partial-50".equals(EarlyStopRule.decide(true, true, 100, 98, 99.0, opened, now, 0, 0,
+                        heldLong, false, null, heldLong, false).action), "");
+        EarlyStopRule.Decision shortFast = EarlyStopRule.decide(
+                true, false, 100, 102, 100.6, opened, now, 0, 0, heldShort, false,
+                "momentum-climax", heldShort, false);
+        check("숏도 빠른형: −0.30R + 동시 꺾임 → 전량 컷",
+                shortFast.exit && "full".equals(shortFast.action), shortFast.code + " " + shortFast.reason);
+
         System.out.println();
         System.out.println("네이티브 조기 청산 단위 검증: " + pass + "/" + (pass + fail) + " 통과");
         if (fail > 0) System.exit(1);
