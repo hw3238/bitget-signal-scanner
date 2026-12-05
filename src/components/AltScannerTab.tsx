@@ -71,8 +71,8 @@ export function AltScannerTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.status]);
 
-  /** 알트 유니버스 종목 — 즐겨찾기는 이 범위만 보여준다(메인 스캐너 종목이 섞이지 않게) */
-  const altSymbols = useMemo(() => new Set(state.contracts.map((c) => c.symbol)), [state.contracts]);
+  /** 알트 유니버스 종목(이번에 실제로 스캔한 마켓) — 즐겨찾기는 이 범위만 보여준다 */
+  const altSymbols = useMemo(() => new Set(state.analyses.map((a) => a.symbol)), [state.analyses]);
 
   /** 알트 유니버스 밖(주요 코인·주식·FX) 즐겨찾기가 이 화면에 끼지 않도록 거른다. */
   const altFavorites = useMemo(
