@@ -150,7 +150,7 @@ const run = async () => {
     hub.emoji === '🏆' && /Propr 5K 터보 시그널/.test(hub.title ?? '') && /프랍/.test(hub.desc ?? '') && /프랍/.test(hub.tag ?? ''),
     `${hub.emoji} ${hub.title} · ${hub.tag}`,
   );
-  check('메뉴 허브: 도구 수 16', hub.hero === '16' && /16가지 도구/.test(hub.heroNote ?? ''), `${hub.hero} · ${hub.heroNote}`);
+  check('메뉴 허브: 도구 수 17', hub.hero === '17' && /17가지 도구/.test(hub.heroNote ?? ''), `${hub.hero} · ${hub.heroNote}`);
   check('메뉴 허브: 탐지 전에는 시그널 배지를 달지 않는다', hub.badge === null, String(hub.badge));
   check('메뉴 허브 390px 오버플로 0건', !hub.overflow);
   await shot('148-menu-propr');

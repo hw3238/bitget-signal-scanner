@@ -97,6 +97,21 @@ export default function App() {
   const [proprSeen, setProprSeen] = useState(false);
   const propr = usePropr({ enabled: authed && proprSeen });
 
+  /**
+   * 🪙 알트코인 시그널(v1.6.8) — 메인 스캐너와 **별도 상태**로 돌리는 두 번째 스캐너.
+   *  · 유니버스만 `pickAltUniverse`(주요 20종 제외 · $1M+ · 상위 50)이고, 전략·손절폭·카드·주문은 같은 코드.
+   *  · 자동 시작·주기 갱신 없음: 메뉴에서 알트 화면을 열 때 한 번, `↻ 알트 스캔`을 누를 때만 돈다.
+   *  · 이 시그널은 자동매매(`useAutoTrade`)·알림(`useSignalNotifications`)·매매일지에 **넘기지 않는다**.
+   */
+  const alt = useScanner({
+    refreshSec: 0,
+    autoStart: false,
+    favoriteSymbols: [],
+    exchange,
+    enabled: authed,
+    scope: 'alt',
+  });
+
 
   /**
    * 전략엔진·기록처럼 시그널별 계산이 아닌 화면에 쓰는 **대표 배율**.
@@ -501,6 +516,32 @@ export default function App() {
             history={history}
             myTrades={myTrades.entries}
             alerts={alertCenter}
+            altScanner={{
+              exchange,
+              state: alt.state,
+              settings,
+              favorites: favorites.entries,
+              isFavorite: favorites.isFavorite,
+              onToggleFavorite: favorites.toggle,
+              onSettings: patchSettings,
+              onOpen: setShareSignal,
+              onScan: () => void alt.scan(true),
+              account: autoTrade.accountBase,
+              onConnectAccount: openAutoTrade,
+              myTrades: myTrades.entries,
+              onToggleMyTrade: myTrades.toggle,
+              // 원클릭 주문은 비트겟 모드에서만 — 알트 화면도 같은 자동매매 규칙(모의/실거래)을 쓴다.
+              onQuickOrder:
+                exchange === 'bitget'
+                  ? (s) => {
+                      void autoTrade.quickOrder(s).then((res) => {
+                        if (!res.ok) window.alert(res.message);
+                      });
+                    }
+                  : undefined,
+              quickOrderMode: autoTrade.tradeMode.mode,
+              quickOrderSymbol: autoTrade.busy?.startsWith('order:') ? autoTrade.busy.slice(6) : null,
+            }}
           />
         )}
         {tab === 'history' && (

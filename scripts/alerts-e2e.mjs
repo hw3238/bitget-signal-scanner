@@ -126,7 +126,7 @@ const run = async () => {
     chips: [...document.querySelectorAll('[data-menu-chip]')].map((c) => c.textContent?.replace(/\d+$/, '').trim()),
     overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
   }));
-  check('메뉴 16도구 · 문구', hub.hero === '16' && /16가지 도구/.test(hub.note ?? ''), `${hub.hero} · ${hub.note}`);
+  check('메뉴 17도구 · 문구', hub.hero === '17' && /17가지 도구/.test(hub.note ?? ''), `${hub.hero} · ${hub.note}`);
   check('메뉴 행 15 + 자동매매 1', hub.rows.length === 15 && hub.auto === 1, `${hub.rows.length}+${hub.auto}`);
   check(
     '그룹 4개 · 순서',

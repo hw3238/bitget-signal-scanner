@@ -147,7 +147,7 @@ const run = async () => {
   }));
   check('메뉴 허브: 도구 15개 + 자동매매 = 16개', hub.rows.length === 15, hub.rows.join(','));
   check('메뉴 허브: 🚀 급등 탐색기 카드', hub.surgeEmoji === '🚀' && /급등 탐색기/.test(hub.surgeTitle ?? ''), `${hub.surgeEmoji} ${hub.surgeTitle}`);
-  check('메뉴 허브: 설명·도구 수 16', /바닥권 반전 6요건/.test(hub.surgeDesc ?? '') && hub.hero === '16' && /16가지 도구/.test(hub.heroNote ?? ''), `${hub.hero} · ${hub.heroNote}`);
+  check('메뉴 허브: 설명·도구 수 17', /바닥권 반전 6요건/.test(hub.surgeDesc ?? '') && hub.hero === '17' && /17가지 도구/.test(hub.heroNote ?? ''), `${hub.hero} · ${hub.heroNote}`);
   check('메뉴 허브 390px 오버플로 0건', !hub.overflow);
   await shot('82-menu-hub-surge');
 

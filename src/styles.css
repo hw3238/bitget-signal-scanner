@@ -12064,3 +12064,190 @@ textarea {
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   font-weight: 700;
 }
+
+/* ============================================================
+   🪙 알트코인 시그널 (v1.6.8)
+   ============================================================ */
+
+.menu-alt-cta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius);
+  text-align: left;
+  cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--amber) 45%, var(--line));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--amber) 12%, transparent), var(--card) 72%);
+  box-shadow: var(--shadow);
+}
+
+.menu-alt-cta:active {
+  transform: scale(0.995);
+}
+
+.menu-alt-emoji {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  background: var(--amber-soft);
+}
+
+.menu-alt-badge {
+  align-self: flex-start;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 7px;
+  border-radius: 7px;
+  margin-top: 2px;
+  letter-spacing: -0.2px;
+  color: var(--amber);
+  background: var(--amber-soft);
+}
+
+.alt-banner {
+  position: relative;
+  margin-bottom: 10px;
+  padding: 14px 14px 12px;
+  border-radius: var(--radius);
+  border: 1.5px solid color-mix(in srgb, var(--amber) 34%, var(--line));
+  background: linear-gradient(140deg, color-mix(in srgb, var(--amber) 9%, transparent), var(--card) 68%);
+  box-shadow: var(--shadow);
+}
+
+.alt-banner-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.alt-banner-emoji {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  background: var(--amber-soft);
+}
+
+.alt-banner-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.alt-banner-copy b {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  color: var(--ink);
+}
+
+.alt-banner-copy p {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  word-break: keep-all;
+}
+
+.alt-banner-copy p b {
+  display: inline;
+  font-size: inherit;
+  color: var(--amber);
+  letter-spacing: 0;
+}
+
+.alt-scan-btn {
+  flex: 0 0 auto;
+  padding: 8px 11px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--amber) 50%, var(--line));
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.alt-scan-btn.busy,
+.alt-scan-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.alt-banner-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--sub);
+}
+
+.alt-banner-stats b {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.alt-banner-stats .muted {
+  color: var(--sub);
+}
+
+.alt-progress-label b {
+  color: var(--amber);
+}
+
+.alt-progress {
+  margin-top: 8px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+
+.alt-progress i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--amber), var(--accent));
+  transition: width 0.25s ease;
+}
+
+.alt-banner-note {
+  margin-top: 8px;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--sub);
+  word-break: keep-all;
+}
+
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.card-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  color: var(--ink-2);
+  background: var(--card-2);
+  border: 1px solid var(--line-soft);
+  white-space: nowrap;
+}

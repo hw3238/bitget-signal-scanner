@@ -29,10 +29,12 @@ import { NewsTab } from './NewsTab';
 import { AlertsTab } from './AlertsTab';
 import type { useAlertCenter } from '../lib/alertBridge';
 import type { HistoryRecord, MyTrade } from '../lib/storage';
+import { AltScannerTab, type AltScannerBundle } from './AltScannerTab';
 
 export type MenuView =
   | 'alerts'
   | 'auto'
+  | 'alt'
   | 'propr'
   | 'surge'
   | 'whale'
@@ -228,8 +230,8 @@ const GROUPS: Array<{ key: Exclude<CategoryKey, 'all'>; title: string; items: Me
   },
 ];
 
-/** 자동매매를 포함한 전체 도구 수 */
-export const MENU_TOOL_COUNT = GROUPS.reduce((sum, g) => sum + g.items.length, 0) + 1;
+/** 자동매매·알트 시그널을 포함한 전체 도구 수 */
+export const MENU_TOOL_COUNT = GROUPS.reduce((sum, g) => sum + g.items.length, 0) + 2;
 
 interface Props {
   /** 현재 거래소 — 급등 탐색기·자동매매 화면이 거래소를 따른다 */
@@ -261,11 +263,14 @@ interface Props {
   myTrades: MyTrade[];
   /** 🔔 알림 센터 상태·동작 */
   alerts: ReturnType<typeof useAlertCenter>;
+  /** 🪙 알트코인 시그널 — 메인 스캐너와 분리된 유니버스·상태 */
+  altScanner: AltScannerBundle;
 }
 
 const TITLES: Record<MenuView, string> = {
   alerts: '맞춤 알림 · 경제지표',
   auto: '비트겟 자동매매',
+  alt: '알트코인 시그널',
   propr: 'Propr 5K 터보 시그널',
   surge: '급등 탐색기',
   whale: '고래 체결 테이프',
@@ -301,6 +306,7 @@ export function MenuTab({
   history,
   myTrades,
   alerts,
+  altScanner,
 }: Props) {
   const [category, setCategory] = useState<CategoryKey>('all');
   const [query, setQuery] = useState('');
@@ -363,6 +369,7 @@ export function MenuTab({
         {view === 'survival' && <PositionSurvival state={state} account={account} />}
         {view === 'sizing' && <SizingCalc state={state} account={account} />}
         {view === 'fee' && <FeeCalc account={account} />}
+        {view === 'alt' && <AltScannerTab {...altScanner} />}
         {view === 'engine' && (
           <EngineTab state={state} swapLog={swapLog} leverage={leverage} onRescan={onRescan} onClearLog={onClearLog} />
         )}
@@ -462,6 +469,24 @@ export function MenuTab({
           </div>
         </section>
       )}
+
+      <button type="button" className="menu-alt-cta" onClick={() => onViewChange('alt')} data-menu="alt">
+        <span className="menu-alt-emoji">🪙</span>
+        <span className="menu-auto-copy">
+          <b>
+            알트코인 시그널 <i className="menu-hot">NEW</i>
+          </b>
+          <span>밈·저시총 알트 전용 스캐너 — 주요 20종 제외 · 24h $1M+ · 상위 50개</span>
+          <em className="menu-alt-badge">
+            {altScanner.state.status === 'scanning'
+              ? `스캔 중 ${altScanner.state.progress.total ? Math.round((altScanner.state.progress.done / altScanner.state.progress.total) * 100) : 0}%`
+              : altScanner.state.finishedAt
+                ? `${altScanner.state.signals.filter((s) => s.state === 'open').length}건 진행 · 7대 전략`
+                : '7대 전략 동일 적용'}
+          </em>
+        </span>
+        <span className="menu-arrow">›</span>
+      </button>
 
       <button
         type="button"

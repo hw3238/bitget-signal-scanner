@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchMarketCandles, fetchMarketContracts, fetchMarketTickers, resetMarket } from '../api/market';
 import { analyzeSymbol } from '../engine/backtest';
 import type { Contract, Signal, SymbolAnalysis, TF, Ticker } from '../engine/types';
-import { pickPrioritySymbols, pickUniverse } from '../engine/universe';
+import { pickAltUniverse, pickPrioritySymbols, pickUniverse } from '../engine/universe';
 import {
   hydrateAnalyses,
   loadSnapshot,
@@ -122,6 +122,14 @@ interface Options {
    *  · true 로 바뀌는 순간(로그인·가입 직후) 바로 한 번 스캔한다.
    */
   enabled?: boolean;
+  /**
+   * 🪙 스캔 범위.
+   *  · `main`(기본) — 기존 메인 스캐너. 주력 3종 + 거래대금 상위 36. 스냅숏·이력·교체로그·알림·자동매매의 기준.
+   *  · `alt` — 알트 전용 화면 전용. `pickAltUniverse`(주요 20종 제외 · $1M+ · 상위 50)만 보고,
+   *    전략·손절폭·점수·카드·주문은 메인과 **똑같은 코드**를 쓴다. 대신 스냅숏·매매일지·교체로그를
+   *    건드리지 않아 메인 스캔·자동매매·알림 대상에 영향이 없다.
+   */
+  scope?: 'main' | 'alt';
 }
 
 interface Job {
@@ -133,10 +141,23 @@ interface Job {
   tier: number;
 }
 
-export function useScanner({ refreshSec, autoStart = true, favoriteSymbols = [], exchange, enabled = true }: Options) {
+export function useScanner({
+  refreshSec,
+  autoStart = true,
+  favoriteSymbols = [],
+  exchange,
+  enabled = true,
+  scope = 'main',
+}: Options) {
+  /** 알트 전용 스캐너는 메인 스냅숏을 복원하지 않는다 — 화면이 메인 시그널로 채워지면 안 된다. */
+  const isAlt = scope === 'alt';
+  const isAltRef = useRef(isAlt);
+  isAltRef.current = isAlt;
   const exRef = useRef<Exchange | null>(exchange);
   const lastEx = useRef<Exchange | null>(exchange);
-  const [state, setState] = useState<ScanState>(() => (exchange ? initialStateFrom(exchange) : baseState()));
+  const [state, setState] = useState<ScanState>(() =>
+    exchange && !isAlt ? initialStateFrom(exchange) : baseState(),
+  );
   const [history, setHistory] = useState<HistoryRecord[]>(() => loadHistory(exchange ?? 'bitget'));
   const [swapLog, setSwapLog] = useState<SwapLogEntry[]>(() => loadSwapLog(exchange ?? 'bitget'));
   const running = useRef(false);
@@ -228,10 +249,17 @@ export function useScanner({ refreshSec, autoStart = true, favoriteSymbols = [],
       }
 
       /* ---------- 2) 스캔 큐 — 1차(핵심 마켓) → 2차(나머지) ---------- */
-      const universe = pickUniverse(contracts, tickers);
-      const priority = pickPrioritySymbols(contracts, tickers, favoritesRef.current);
-      const tier0 = new Set(priority.tier0);
-      const tier1 = new Set(priority.tier1);
+      // 🪙 알트 화면은 메인과 다른 유니버스만 쓴다(전략·손절폭·점수는 같은 analyzeSymbol).
+      const universe = isAltRef.current
+        ? pickAltUniverse(contracts, tickers)
+        : pickUniverse(contracts, tickers);
+      const tier0 = new Set<string>();
+      const tier1 = new Set<string>();
+      if (!isAltRef.current) {
+        const priority = pickPrioritySymbols(contracts, tickers, favoritesRef.current);
+        for (const s of priority.tier0) tier0.add(s);
+        for (const s of priority.tier1) tier1.add(s);
+      }
       const jobs: Job[] = [];
       for (const c of universe) {
         for (const tf of TFS) {
@@ -359,8 +387,9 @@ export function useScanner({ refreshSec, autoStart = true, favoriteSymbols = [],
         source,
       }));
 
-      /* ---------- 3) 다음 앱 진입용 스냅숏 ---------- */
-      saveSnapshot({
+      /* ---------- 3) 다음 앱 진입용 스냅숏 (메인만) ---------- */
+      if (!isAltRef.current)
+        saveSnapshot({
         v: 2,
         exchange: ex,
         at: Date.now(),
@@ -372,9 +401,10 @@ export function useScanner({ refreshSec, autoStart = true, favoriteSymbols = [],
         markets: universe.length,
       });
 
-      /* ---------- 4) 시그널 이력 추적 ---------- */
+      /* ---------- 4) 시그널 이력 추적 (메인만 — 알트 시그널은 매매일지를 오염시키지 않는다) ---------- */
       const flat = analyses.flatMap((a) => a.signals);
-      setHistory((prev) => {
+      if (!isAltRef.current)
+        setHistory((prev) => {
         const map = new Map(prev.map((h) => [h.id, h]));
         for (const s of flat) {
           const existing = map.get(s.id);
@@ -407,9 +437,9 @@ export function useScanner({ refreshSec, autoStart = true, favoriteSymbols = [],
         return next;
       });
 
-      /* ---------- 5) 전략 교체 로그 ---------- */
+      /* ---------- 5) 전략 교체 로그 (메인만) ---------- */
       const swaps = analyses.filter((a) => a.replacement).map((a) => a.replacement!);
-      if (swaps.length) {
+      if (swaps.length && !isAltRef.current) {
         setSwapLog((prev) => {
           const seen = new Set(prev.map((p) => `${p.symbol}-${p.tf}-${p.fromId}-${p.toId}`));
           const fresh = swaps
@@ -480,10 +510,11 @@ export function useScanner({ refreshSec, autoStart = true, favoriteSymbols = [],
       setState(baseState());
       return;
     }
-    setState({ ...baseState(), status: 'scanning', startedAt: Date.now() });
+    // autoStart=false(알트 화면)면 사용자가 화면을 열 때까지 스캔하지 않는다.
+    setState({ ...baseState(), status: autoStart ? 'scanning' : 'idle', startedAt: Date.now() });
     setHistory(loadHistory(exchange));
     setSwapLog(loadSwapLog(exchange));
-    void scan(true);
+    if (autoStart) void scan(true);
   }, [exchange, scan]);
 
   // 첫 마운트 — 로그인된 상태로 열렸다면 바로 스캔(게이트면 아무것도 하지 않는다).

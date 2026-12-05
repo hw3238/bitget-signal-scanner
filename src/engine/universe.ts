@@ -112,6 +112,27 @@ export const STOCK_WATCHLIST = [
 
 export const CRYPTO_TOP_N = 36;
 
+/** 알트 전용 유니버스 — 24h 거래대금 하한(USDT). 이보다 얇으면 원클릭 주문·슬리피지가 위험하다. */
+export const ALT_MIN_QUOTE_VOLUME = 1_000_000;
+/** 알트 전용 유니버스 — 거래대금 상위 몇 개까지 스캔할지 */
+export const ALT_TOP_N = 50;
+
+/** 스테이블·법정화폐 페어 베이스 — 가격이 붙박이라 시그널이 성립하지 않는다(알트 유니버스에서 제외). */
+export const STABLE_BASES = new Set([
+  'USDC',
+  'USDE',
+  'USD1',
+  'FDUSD',
+  'TUSD',
+  'DAI',
+  'PYUSD',
+  'USDP',
+  'USDD',
+  'EUR',
+  'TRY',
+  'BRL',
+]);
+
 /** 1차 우선 스캔 대상 시장 수 — 즐겨찾기 + 주력 3종 + 거래대금 상위 */
 export const PRIORITY_MARKET_COUNT = 25;
 
@@ -149,6 +170,36 @@ export function pickUniverse(contracts: Contract[], tickers: Ticker[]): Contract
     .slice(0, CRYPTO_TOP_N);
 
   return [...picked, ...cryptos];
+}
+
+/**
+ * 🪙 알트 전용 유니버스 (v1.6.8) — 메인 스캐너(`pickUniverse`)와 **완전히 분리**한다.
+ *
+ *  · 주요 코인 20종(`MAJOR_COINS`)과 주력 3종(`PRIORITY_COINS`)은 뺀다 — 이미 메인 스캐너가 본다.
+ *  · 주식 선물·FX/RWA 는 물론 스테이블 페어도 제외한다.
+ *  · 24h 거래대금 $1M 이상만 통과시키고, 거래대금 상위 `limit`(기본 50)개를 고른다.
+ *    $1M 을 넘는 종목이 limit 보다 적으면 통과한 전부를 반환한다.
+ *
+ * 이 목록은 알트 화면·원클릭 주문에만 쓰인다. 자동매매·알림은 메인 `pickUniverse` 결과만 본다
+ * (저시총 알트가 백그라운드에서 저절로 체결되는 일을 막기 위해서다).
+ */
+export function pickAltUniverse(contracts: Contract[], tickers: Ticker[], limit = ALT_TOP_N): Contract[] {
+  const vol = new Map(tickers.map((t) => [t.symbol, t.quoteVolume]));
+  const majors = new Set<string>([...MAJOR_COINS, ...PRIORITY_COINS]);
+  const picked: Contract[] = [];
+  const seen = new Set<string>();
+  for (const c of contracts) {
+    if (seen.has(c.symbol)) continue;
+    if (c.asset !== 'crypto') continue;
+    if (isStockSymbol(c.symbol) || isFxSymbol(c.symbol)) continue;
+    if (majors.has(c.symbol)) continue;
+    if (STABLE_BASES.has(c.base || c.symbol.replace(/USDT$/, ''))) continue;
+    if ((vol.get(c.symbol) ?? 0) < ALT_MIN_QUOTE_VOLUME) continue;
+    seen.add(c.symbol);
+    picked.push(c);
+  }
+  picked.sort((a, b) => (vol.get(b.symbol) ?? 0) - (vol.get(a.symbol) ?? 0));
+  return limit > 0 ? picked.slice(0, limit) : picked;
 }
 
 /**

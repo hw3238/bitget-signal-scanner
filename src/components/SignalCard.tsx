@@ -54,6 +54,8 @@ interface Props {
   autoArmed?: boolean;
   /** 스캔 유니버스 밖이라 감시 목록・실시간 시세로 복원한 카드 */
   armedRestored?: boolean;
+  /** 카드 상단 보조 배지(예: 🐶 밈 · 24h $46M · +12.4%) — 알트 화면에서만 쓴다 */
+  badges?: string[];
 }
 
 export function SignalCard({
@@ -76,6 +78,7 @@ export function SignalCard({
   quickOrderBusy = false,
   autoArmed = false,
   armedRestored = false,
+  badges = [],
 }: Props) {
   const { entry, target, stop, eq, price } = signal;
   const dir = signal.side === 'long' ? 1 : -1;
@@ -199,6 +202,16 @@ export function SignalCard({
           <StarIcon size={17} filled={isFavorite} />
         </button>
       </header>
+
+      {badges.length > 0 && (
+        <div className="card-tags" data-card-tags>
+          {badges.map((b) => (
+            <span key={b} className="card-tag">
+              {b}
+            </span>
+          ))}
+        </div>
+      )}
 
       {autoArmed && (
         <div className="armed-ribbon" data-auto-armed role="note">

@@ -261,7 +261,7 @@ const run = async () => {
     hub.rows.length === 15 && hub.auto === 1,
     `${hub.rows.length}개: ${hub.rows.join(',')}`,
   );
-  check('메뉴: 도구 수 16 · 문구', hub.hero === '16' && /16가지 도구/.test(hub.note ?? ''), `${hub.hero} · ${hub.note}`);
+  check('메뉴: 도구 수 17 · 문구', hub.hero === '17' && /17가지 도구/.test(hub.note ?? ''), `${hub.hero} · ${hub.note}`);
   check(
     '메뉴: 🐋 고래 체결 테이프 · 📰 실시간 코인 뉴스 카드',
     hub.whale === '🐋' && hub.news === '📰' && /4개 피드/.test(hub.newsTag ?? ''),

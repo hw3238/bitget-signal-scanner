@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Contract, Signal } from '../engine/types';
 import type { ScanState } from '../hooks/useScanner';
 import { BENCH_GATE, MIN_WINRATE } from '../engine/backtest';
@@ -51,6 +51,14 @@ interface Props {
   armedPlans?: ArmedPlan[];
   /** 네이티브 서비스가 보고 있는 감시 건수 — 웹 목록과 다를 때 참고 표시 */
   armedNativeCount?: number;
+  /** 요약 카드 위에 얹는 안내 배너(알트 화면의 대상 범위·알트 스캔 버튼) */
+  banner?: ReactNode;
+  /** 주력 코인(BTC·ETH·SOL) 퀵 필터 숨김 — 알트 화면은 주요 코인을 다루지 않는다 */
+  hideQuickFilters?: boolean;
+  /** 카드별 보조 배지(밈 태그·거래대금·24h 변동) — 알트 화면에서만 넘긴다 */
+  signalBadges?: (signal: Signal) => string[];
+  /** 검색 입력 안내문 — 알트 화면은 주요 코인 대신 알트 예시를 보여준다 */
+  searchPlaceholder?: string;
 }
 
 type AssetFilter = 'crypto' | 'all';
@@ -86,6 +94,10 @@ export function ScannerTab({
   quickOrderSymbol,
   armedPlans = [],
   armedNativeCount = 0,
+  banner,
+  hideQuickFilters = false,
+  signalBadges,
+  searchPlaceholder = '코인·심볼·전략 검색 (예: BTC, ETH, EMA)',
 }: Props) {
   const [asset, setAsset] = useState<AssetFilter>('crypto');
   const [tf, setTf] = useState<TfFilter>('all');
@@ -236,6 +248,7 @@ export function ScannerTab({
 
   return (
     <div className="tab scanner-tab">
+      {banner}
       <section className="summary-card">
         <div className="summary-top">
           <div>
@@ -295,8 +308,8 @@ export function ScannerTab({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="코인·심볼·전략 검색 (예: BTC, ETH, EMA)"
-              aria-label="코인·심볼·전략 검색"
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder.replace(/\s*\(.*$/, '')}
               enterKeyHint="search"
             />
             {query && (
@@ -318,6 +331,7 @@ export function ScannerTab({
         </div>
 
         <div className="filter-grid">
+          {!hideQuickFilters && (
           <div className="quick-row" role="group" aria-label="주력 코인 퀵 필터">
             {QUICK_FILTERS.map((q) => {
               const active = query.trim().toLowerCase() === q.query.toLowerCase();
@@ -345,6 +359,7 @@ export function ScannerTab({
               );
             })}
           </div>
+          )}
           <div className="segmented" role="group" aria-label="자산 구분" data-asset-filter>
             {(
               ([
@@ -485,6 +500,7 @@ export function ScannerTab({
             onQuickOrder={onQuickOrder}
             quickOrderMode={quickOrderMode}
             quickOrderBusy={!!quickOrderSymbol && quickOrderSymbol === row.signal.symbol}
+            badges={signalBadges?.(row.signal)}
           />
         ))}
 

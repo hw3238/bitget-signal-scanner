@@ -3,7 +3,7 @@
  *
  *   node scripts/live-alerts-check.mjs
  *
- *  1) 메뉴 16도구 · 4그룹 · 칩 5개 · 검색
+ *  1) 메뉴 17도구 · 4그룹 · 칩 5개 · 검색
  *  2) 알림 센터: 마스터·4채널 · 지표 카드(예상/이전·카운트다운·롱숏) · 펼치기 · 🔕 저장
  *  3) 지정가 알림 추가 → localStorage 저장(새로고침 뒤 유지)
  *  4) 390px 오버플로 0 · 콘솔/페이지 에러 0
@@ -61,7 +61,7 @@ const hub = await page.evaluate(() => ({
   alertChip: document.querySelector('[data-menu-chip="alert"]')?.textContent?.trim(),
   overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
 }));
-check('라이브 메뉴: 16도구 · 15행', hub.hero === '16' && hub.rows === 15, `${hub.hero} / ${hub.rows}`);
+check('라이브 메뉴: 17도구 · 15행', hub.hero === '17' && hub.rows === 15, `${hub.hero} / ${hub.rows}`);
 check(
   '라이브 메뉴: 그룹 4 · 칩 5',
   hub.groups.join('|') === '알림 · 시황|실전 레이더|리스크 · 계산기|분석 · 엔진' && hub.chips === 5,
