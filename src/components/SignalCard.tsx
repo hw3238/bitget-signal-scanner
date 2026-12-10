@@ -3,7 +3,7 @@ import type { Contract, Signal } from '../engine/types';
 import { assetClass, assetLabel } from '../lib/asset';
 import { copyToClipboard } from '../lib/clipboard';
 import { binanceTradeUrl, bitgetFuturesUrl } from '../lib/coinLogo';
-import { openBitgetFutures, openExternalUrl } from '../lib/native';
+import { openExternalUrl } from '../lib/native';
 import { EXCHANGES, type Exchange } from '../lib/exchange';
 import { fmtPct, fmtPrice, fmtRR, fmtSendTime, sideFullLabel, stateLabel, tfLabel } from '../lib/format';
 import { fmtUsdAmount, recommendLeverage } from '../lib/profile';
@@ -56,6 +56,14 @@ interface Props {
   armedRestored?: boolean;
   /** 카드 상단 보조 배지(예: 🐶 밈 · 24h $46M · +12.4%) — 알트 화면에서만 쓴다 */
   badges?: string[];
+  /** ⚖️ 비트겟 롱/숏 편향 — 개미 계좌 비율 기준(고래 자금과 엇갈리면 경고) */
+  bias?: {
+    longPct: number;
+    bias: 'long' | 'short' | 'balanced';
+    divergence: boolean;
+    note: string;
+    estimated?: boolean;
+  } | null;
 }
 
 export function SignalCard({
@@ -79,6 +87,7 @@ export function SignalCard({
   autoArmed = false,
   armedRestored = false,
   badges = [],
+  bias = null,
 }: Props) {
   const { entry, target, stop, eq, price } = signal;
   const dir = signal.side === 'long' ? 1 : -1;
@@ -137,7 +146,7 @@ export function SignalCard({
    * 카드의 공유 모달은 열리지 않는다.
    */
   const openExchange = () => {
-    if (exchange === 'bitget') void openBitgetFutures(signal.symbol, bitgetFuturesUrl(signal.symbol));
+    if (exchange === 'bitget') void openExternalUrl(bitgetFuturesUrl(signal.symbol));
     else void openExternalUrl(binanceTradeUrl(signal.symbol));
   };
   const copyProps = (kind: 'entry' | 'qty', text: string, label: string) => ({
@@ -160,6 +169,8 @@ export function SignalCard({
   return (
     <article
       className={`signal-card ${sideClass} ${stateClass}${isFavorite ? ' fav' : ''}${stale ? ' stale' : ''}${autoArmed ? ' armed' : ''}`}
+      data-signal-card={signal.symbol}
+      data-signal-side={signal.side}
       onClick={() => onOpen(signal)}
       role="button"
       tabIndex={0}
@@ -210,6 +221,16 @@ export function SignalCard({
               {b}
             </span>
           ))}
+        </div>
+      )}
+
+      {bias && (
+        <div className="intel-bias-row" data-card-bias={bias.bias} title={bias.note}>
+          <span className={`intel-bias-chip ${bias.divergence ? 'contra' : bias.bias === 'long' ? 'long' : bias.bias === 'short' ? 'short' : ''}`}>
+            ⚖️ {bias.estimated ? '심리' : '계좌'} 롱 {bias.longPct}%
+            {bias.divergence ? ' · 고래와 엇갈림' : bias.bias === 'long' ? ' · 롱 우위' : bias.bias === 'short' ? ' · 숏 우위' : ' · 균형'}
+            {bias.estimated ? ' · 추정' : ''}
+          </span>
         </div>
       )}
 

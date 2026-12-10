@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Signal } from '../engine/types';
 import { drawShareCard } from './shareCard';
 import { ArrowUpRightIcon, CloseIcon, DownloadIcon, ShareIcon, StarIcon } from './Icons';
-import { isNativeApp, openBitgetFutures, openExternalUrl, saveImageToDevice, shareImageFromDevice } from '../lib/native';
+import { isNativeApp, openExternalUrl, saveImageToDevice, shareImageFromDevice } from '../lib/native';
 import { EXCHANGES, type Exchange } from '../lib/exchange';
 import { binanceTradeUrl, bitgetFuturesUrl } from '../lib/coinLogo';
 
@@ -135,7 +135,7 @@ export function ShareModal({
   const meta = EXCHANGES[exchange];
   /** 거래소 선물 화면 — 모달은 그대로 두고 비트겟은 앱으로, 바이낸스는 공식 웹으로 연다. */
   const openBitget = () => {
-    if (exchange === 'bitget') void openBitgetFutures(signal.symbol, bitgetFuturesUrl(signal.symbol));
+    if (exchange === 'bitget') void openExternalUrl(bitgetFuturesUrl(signal.symbol));
     else void openExternalUrl(binanceTradeUrl(signal.symbol));
   };
 

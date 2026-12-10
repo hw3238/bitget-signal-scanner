@@ -18,7 +18,6 @@ import { useAccountAuth } from './hooks/useAccountAuth';
 import { useConnectionSync } from './hooks/useConnectionSync';
 import { useMyTrades } from './hooks/useMyTrades';
 import { useScanner } from './hooks/useScanner';
-import { usePropr } from './hooks/usePropr';
 import { fmtTime } from './lib/format';
 import { isNativeApp, openExternalUrl } from './lib/native';
 import { useApkUpdate } from './lib/useApkUpdate';
@@ -49,7 +48,7 @@ export default function App() {
     const theme = exchange ?? 'bitget';
     document.documentElement.setAttribute('data-exchange', theme);
     document.body?.setAttribute('data-exchange', theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'binance' ? '#0b0e11' : '#090c12');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'binance' ? '#0b0e11' : '#07080A');
   }, [exchange]);
   const [tab, setTab] = useState<Tab>('scanner');
   const [shareSignal, setShareSignal] = useState<Signal | null>(null);
@@ -87,15 +86,6 @@ export default function App() {
     exchange,
     enabled: authed,
   });
-
-  /**
-   * 🏆 Propr 5K 터보 전용 탐지 — 메인 거래소 스캐너·자동매매와 **상태·캐시가 완전히 분리**된다.
-   *  · 로그인 직후 바로 돌리지 않고, 사용자가 메뉴에서 Propr 화면을 처음 열 때 시작한다
-   *    (Hyperliquid 캔들 API 는 분당 weight 한도가 빡빡해 필요할 때만 쓴다).
-   *  · 한 번 열면 탭을 오가도 상태가 남아 메뉴 배지에 진행중 건수가 바로 뜬다.
-   */
-  const [proprSeen, setProprSeen] = useState(false);
-  const propr = usePropr({ enabled: authed && proprSeen });
 
   /**
    * 🪙 알트코인 시그널(v1.6.8) — 메인 스캐너와 **별도 상태**로 돌리는 두 번째 스캐너.
@@ -317,11 +307,41 @@ export default function App() {
     setTab(next);
   }, []);
 
-  /** 메뉴 하위 화면 전환 — Propr 화면을 처음 열면 그때 프랍 탐지를 시작한다. */
-  const openMenuView = useCallback((next: MenuView | null) => {
-    if (next === 'propr') setProprSeen(true);
-    setMenuView(next);
-  }, []);
+  /**
+   * 화면 전환 스크롤 — ① 도구를 열면 맨 위부터(이전 화면 위치가 남아 중간부터 보이던 문제),
+   *  ② 도구에서 허브로 돌아오면 보던 자리로, ③ 탭을 바꾸면 맨 위부터.
+   */
+  const hubScrollRef = useRef(0);
+  const prevViewRef = useRef<MenuView | null>(null);
+  const prevTabRef = useRef<Tab>(tab);
+  useEffect(() => {
+    const prevView = prevViewRef.current;
+    const prevTab = prevTabRef.current;
+    prevViewRef.current = menuView;
+    prevTabRef.current = tab;
+    if (prevTab !== tab) {
+      if (tab === 'menu') hubScrollRef.current = 0;
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (!prevView && menuView) {
+      // 허브 위치는 openMenuView 가 '화면이 짧아지기 전'에 이미 기억했다 — 여기서 다시 읽으면 잘린 값이 된다.
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (prevView && !menuView) {
+      window.scrollTo(0, hubScrollRef.current);
+    }
+  }, [tab, menuView]);
+
+  /** 메뉴 하위 화면 전환 — 허브를 떠나는 순간의 스크롤을 먼저 기억한다(화면이 짧아지면 브라우저가 위치를 잘라 버린다). */
+  const openMenuView = useCallback(
+    (next: MenuView | null) => {
+      if (next && menuView === null) hubScrollRef.current = window.scrollY;
+      setMenuView(next);
+    },
+    [menuView],
+  );
 
   /**
    * 🔒 진입 게이트(v1.5.8) — 화면 순서: 계정 확인 → 회원가입/로그인 → 거래소 선택 → 앱.
@@ -363,7 +383,9 @@ export default function App() {
           <div className="brand">
             <img className="brand-logo" src={logoUrl} alt="COTA" width={34} height={34} />
             <div className="brand-text">
-              <b>COTA</b>
+              <b data-brand-title>
+                COTA <i className="brand-broker">{exchangeMeta.name.toUpperCase()}</i>
+              </b>
               <span>{exchangeMeta.marketLine} 시그널</span>
             </div>
             <button
@@ -512,7 +534,7 @@ export default function App() {
             autoTrade={autoTrade}
             signals={state.signals}
             auth={auth}
-            propr={propr}
+            onOpenScanner={() => goTab('scanner')}
             history={history}
             myTrades={myTrades.entries}
             alerts={alertCenter}

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ScanState } from '../hooks/useScanner';
 import type { AssetClass, Ticker } from '../engine/types';
-import { fetchFearGreed, fetchFundingRates, type FearGreed, type FundingInfo } from '../api/publicMarket';
+import { fetchFearGreed, type FearGreed, type FundingInfo } from '../api/publicMarket';
+import { fetchFundingBoard } from '../api/bitgetIntel';
 import { fmtPct, fmtPrice, fmtVolume } from '../lib/format';
 import { EXCHANGES, marketSourceLabel, type Exchange } from '../lib/exchange';
 import { recordOiSnapshot, oiChangePct, type OiBaseline } from '../lib/oiSnapshot';
@@ -32,25 +33,32 @@ interface Row extends Ticker {
 const SQUEEZE_RATE = 0.05; // 8시간 0.05% (연 54.75%) 이상을 과열로 본다
 
 export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
-  const bitget = exchange === 'bitget';
+  const derivatives = exchange === 'bitget';
   const [fearGreed, setFearGreed] = useState<FearGreed | null>(null);
   const [funding, setFunding] = useState<Map<string, FundingInfo>>(new Map());
   const [baseline, setBaseline] = useState<OiBaseline | null>(null);
   const [briefing, setBriefing] = useState(false);
   const [loadingExtra, setLoadingExtra] = useState(false);
 
+  /** 펀딩 조회 대상 — 화면에 뜨는 유동성 상위 종목(호출 수를 묶는다) */
+  const tickersRef = useRef(state.tickers);
+  tickersRef.current = state.tickers;
+
   /* 공포·탐욕 + 펀딩 정산 주기 — 실패해도 티커 데이터로 화면은 유지 */
   const loadExtra = useCallback(async () => {
     setLoadingExtra(true);
-    // 펀딩 정산 주기·공포탐욕 — 바이낸스 모드에서는 비트겟 펀딩을 섞지 않는다.
+    const symbols = [...tickersRef.current]
+      .sort((a, b) => b.quoteVolume - a.quoteVolume)
+      .slice(0, 150)
+      .map((t) => t.symbol);
     const [fg, fr] = await Promise.allSettled([
       fetchFearGreed(),
-      bitget ? fetchFundingRates() : Promise.resolve(new Map<string, FundingInfo>()),
+      derivatives ? fetchFundingBoard(symbols, 150) : Promise.resolve(new Map<string, FundingInfo>()),
     ]);
     if (fg.status === 'fulfilled') setFearGreed(fg.value);
     if (fr.status === 'fulfilled') setFunding(fr.value);
     setLoadingExtra(false);
-  }, [bitget]);
+  }, [derivatives]);
 
   useEffect(() => {
     void loadExtra();
@@ -78,7 +86,6 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
       .filter((t) => assetOf.size === 0 || assetOf.has(t.symbol))
       .map((t) => {
         const asset = assetOf.get(t.symbol) ?? 'crypto';
-        const interval = funding.get(t.symbol)?.interval ?? 8;
         const rate = Number.isFinite(t.fundingRate) ? t.fundingRate : 0;
         const oiUsd = (t.openInterestBase ?? 0) * t.last;
         return {
@@ -87,7 +94,12 @@ export function MarketTab({ state, exchange, onRescan, onOpenNews }: Props) {
           decimals: decimalsOf.get(t.symbol),
           label: t.symbol.replace(/USDT$/, '').replace(/STOCK$/, ''),
           oiUsd,
-          annual: rate * (24 / interval) * 365,
+          /**
+           * 연환산(%) — `rate` 는 이미 8시간 환산값(`enrichFunding`)이다. 하루 3회(8시간) 정산 기준으로
+           * 곱해야 한다. 예전에는 `24 / interval` 을 곱해 4시간 주기 종목이 2배로 부풀었다
+           * (BTW 8h -0.16% → 연 -354.8% ❌ / 정상 -177.4%).
+           */
+          annual: rate * 3 * 365,
           oiChange: oiChangePct(oiUsd, baseline?.oi[t.symbol]),
         };
       })

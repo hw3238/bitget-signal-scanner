@@ -42,8 +42,9 @@ import type { useAlertCenter } from '../lib/alertBridge';
 import { nativeAlertStatus, sendTestPhoneAlert } from '../lib/alertBridge';
 import { AppShellAlertTest, isNativeApp, openExternalUrl } from '../lib/native';
 import { requestNotificationPermission } from '../lib/notify';
-import { APK_DOWNLOAD_URL } from '../lib/update';
+import { ALERT_MIN_APK, APK_DOWNLOAD_URL } from '../lib/update';
 import { isFxSymbol, isStockSymbol, MAJOR_COINS, PRIORITY_COINS } from '../engine/universe';
+import { fmtPct, fmtPrice } from '../lib/format';
 
 type Center = ReturnType<typeof useAlertCenter>;
 
@@ -77,6 +78,14 @@ const CHANNEL_META: Array<{
 
 export function AlertsTab({ exchange, state, center }: Props) {
   const { alerts, settings, patchSettings, commit } = center;
+  /**
+   * 코인 한 줄 — 컨센서스 요약의 BTC 가격은 기준일(2026-11-27) 스냅숏이라 지금 시세와 크게 어긋난다.
+   *  지금 스캔한 BTC 시세가 있으면 그것을 쓰고, ETF 수급 문장만 컨센서스 기준으로 남긴다.
+   */
+  const btc = state.tickers.find((t) => t.symbol === 'BTCUSDT');
+  const cryptoLine = btc
+    ? `BTC ${fmtPrice(btc.last)} (${fmtPct(btc.change24h, 2)}) · 11월 ETF 순유출 $5.39B`
+    : MACRO_CONTEXT.crypto;
   const [symbol, setSymbol] = useState<string>('BTCUSDT');
   const [kind, setKind] = useState<AlertKind>('price_above');
   const [value, setValue] = useState('');
@@ -260,7 +269,7 @@ export function AlertsTab({ exchange, state, center }: Props) {
         )}
         {native && service?.supported === false && (
           <div className="alerts-hint warn">
-            설치된 앱이 백그라운드 알림을 지원하지 않습니다 — v1.5.8 APK로 업데이트하면 켜집니다.
+            설치된 앱이 백그라운드 알림을 지원하지 않습니다 — v{ALERT_MIN_APK} 이상 APK로 업데이트하면 켜집니다.
             <button type="button" className="ghost-btn" onClick={() => void openExternalUrl(APK_DOWNLOAD_URL)}>
               APK 받기
             </button>
@@ -398,7 +407,7 @@ export function AlertsTab({ exchange, state, center }: Props) {
           </div>
           <div className="macro-context-row">
             <span>코인</span>
-            <b>{MACRO_CONTEXT.crypto}</b>
+            <b>{cryptoLine}</b>
           </div>
           <div className="macro-context-rule">💡 {MACRO_CONTEXT.rule}</div>
         </div>

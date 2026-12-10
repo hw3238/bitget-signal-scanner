@@ -531,20 +531,75 @@ public final class BitgetApi {
         String mode = accountMode(keys);
         if (MODE_UTA.equals(mode)) {
             try {
-                return positionsUta(keys);
+                return withPendingTpsl(keys, positionsUta(keys));
             } catch (ApiException e) {
                 if (!ERR_CLASSIC_MODE.equals(e.code)) throw e;
                 switchMode(keys, MODE_CLASSIC);
-                return positionsClassic(keys);
+                return withPendingTpsl(keys, positionsClassic(keys));
             }
         }
         try {
-            return positionsClassic(keys);
+            return withPendingTpsl(keys, positionsClassic(keys));
         } catch (ApiException e) {
             if (!ERR_UTA_MODE.equals(e.code)) throw e;
             switchMode(keys, MODE_UTA);
-            return positionsUta(keys);
+            return withPendingTpsl(keys, positionsUta(keys));
         }
+    }
+
+    /**
+     * 🛡 대기 중인 TP/SL 계획 주문의 **트리거 가격**을 포지션 행에 채운다 (v1.7.0).
+     *  · 비트겟은 포지션 응답의 `presetStopLossPrice`·`presetStopSurplusPrice` 가 0 인 경우가 많다
+     *    (TP/SL 을 `place-tpsl-order` 계획 주문으로 따로 걸었을 때). 그래서 관제탑이 "SL/TP 없음"으로
+     *    잘못 보여 주던 문제를, `orders-plan-pending` 의 실제 트리거로 메운다(가짜 값 없음).
+     *  · 계획 주문 조회가 실패해도 포지션 자체는 그대로 돌려준다(값이 0 이면 화면이 '미설정'으로 표시).
+     *  · 매칭·우선순위 규칙은 `PositionOrders.mergePending`(순수 계산 → javac 단위 검증)에 있다.
+     */
+    private static JSONArray withPendingTpsl(Keys keys, JSONArray rows) {
+        if (rows == null) return new JSONArray();
+        if (rows.length() == 0) return rows;
+        java.util.Map<String, java.util.List<PositionOrders.Plan>> cache = new java.util.HashMap<>();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.optJSONObject(i);
+            if (row == null) continue;
+            String symbol = row.optString("symbol", "");
+            String holdSide = row.optString("holdSide", "");
+            java.util.List<PositionOrders.Plan> plans;
+            if (cache.containsKey(symbol)) {
+                plans = cache.get(symbol);
+            } else {
+                plans = new java.util.ArrayList<>();
+                try {
+                    JSONArray raw = pendingTpslOrders(keys, symbol);
+                    for (int j = 0; j < raw.length(); j++) {
+                        JSONObject plan = raw.optJSONObject(j);
+                        if (plan == null) continue;
+                        plans.add(new PositionOrders.Plan(
+                                plan.optString("planType", ""),
+                                plan.optString("posSide", plan.optString("holdSide", "")),
+                                num(plan.optString("triggerPrice", "0")),
+                                plan.optString("orderId", plan.optString("clientOid", ""))));
+                    }
+                } catch (Exception ignored) {
+                    /* 조회 실패 — 포지션 preset 값만 쓴다 */
+                }
+                cache.put(symbol, plans);
+            }
+            PositionOrders.Tpsl tpsl = PositionOrders.mergePending(
+                    num(row.optString("presetStopLossPrice", "0")),
+                    num(row.optString("presetStopSurplusPrice", "0")),
+                    plans,
+                    holdSide);
+            try {
+                if (tpsl.stopLoss > 0) row.put("presetStopLossPrice", tpsl.stopLoss);
+                if (tpsl.takeProfit > 0) row.put("presetStopSurplusPrice", tpsl.takeProfit);
+                if (!tpsl.stopLossId.isEmpty()) row.put("stopLossPlanId", tpsl.stopLossId);
+                if (!tpsl.takeProfitId.isEmpty()) row.put("takeProfitPlanId", tpsl.takeProfitId);
+            } catch (org.json.JSONException ignored) {
+                /* 값 하나를 못 넣어도 나머지 포지션 정보는 그대로 돌려준다 */
+            }
+        }
+        return rows;
     }
 
     private static JSONArray positionsClassic(Keys keys) throws Exception {
@@ -948,6 +1003,62 @@ public final class BitgetApi {
             if (ERR_DUPLICATE_OID.equals(e.code)) return duplicateResult(keys, prepared);
             throw e;
         }
+    }
+
+    /** 반익절 결과 — closed/remaining 은 코인 수량 */
+    public static final class PartialTpResult {
+        public final boolean ok;
+        public final String orderId;
+        public final String clientOid;
+        public final double closed;
+        public final double remaining;
+        public final double percent;
+        public final String message;
+
+        PartialTpResult(boolean ok, String orderId, String clientOid, double closed, double remaining, double percent, String message) {
+            this.ok = ok;
+            this.orderId = orderId == null ? "" : orderId;
+            this.clientOid = clientOid == null ? "" : clientOid;
+            this.closed = closed;
+            this.remaining = remaining;
+            this.percent = percent;
+            this.message = message == null ? "" : message;
+        }
+    }
+
+    /**
+     * 📊 부분 익절(기본 50%) — 지금 포지션 수량을 읽어 `percent`% 만큼 시장가로 축소한다 (v1.7.0).
+     *  · 계산 규칙은 `PositionOrders.partialSplit` — 거래소 수량 단위로 내림·최소 수량 검사 후 주문한다.
+     *  · 청산 방향·reduceOnly 규칙은 `closePosition` 이 계좌 모드(헤지/단방향)에 맞춰 고른다.
+     */
+    public static PartialTpResult partialTp(
+            Keys keys, String symbol, String holdSide, double percent, String posMode) throws Exception {
+        JSONArray positions = positions(keys);
+        double total = 0;
+        for (int i = 0; i < positions.length(); i++) {
+            JSONObject p = positions.optJSONObject(i);
+            if (p == null) continue;
+            if (!symbol.equalsIgnoreCase(p.optString("symbol", ""))) continue;
+            if (!holdSide.equalsIgnoreCase(p.optString("holdSide", ""))) continue;
+            total += p.optDouble("total", 0);
+        }
+        ContractLimits lim = contractLimits(symbol);
+        int volumePlace = lim == null ? 8 : lim.volumePlace;
+        double sizeMultiplier = lim == null ? 0 : lim.sizeMultiplier;
+        double minTradeNum = lim == null ? 0 : lim.minTradeNum;
+        PositionOrders.Split split = PositionOrders.partialSplit(total, percent, volumePlace, sizeMultiplier, minTradeNum);
+        if (!split.ok) {
+            throw new ApiException(GUARD_SIZE, split.reason.isEmpty() ? "반익절 수량을 계산하지 못했습니다." : split.reason);
+        }
+        JSONObject res = closePosition(keys, symbol, holdSide, split.size, posMode, null, null);
+        return new PartialTpResult(
+                true,
+                res.optString("orderId", ""),
+                res.optString("clientOid", ""),
+                split.closed,
+                split.remaining,
+                split.percent,
+                "");
     }
 
     /* ------------------------------------------------------------------ *

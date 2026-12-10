@@ -1,14 +1,47 @@
 # COTA — 실시간 트레이딩 시그널
 
 비트겟 USDT-M **코인 선물**과 바이낸스 **USDT 마켓**을 거래소별로 따로 스캔해 고승률 셋업만 골라 주는 모바일 우선 스캐너입니다.
-거래소별 **딥 다크 프로 트레이딩 UI**(바이낸스 골드&차콜 · 비트겟 시안&옵시디언), 전면 한글 라벨, 종목별 가격 가독성,
+**OKX 판(v1.1.2)의 프로 트레이딩 터미널 UI·19개 도구를 비트겟 v2 실데이터로 그대로 이식**한 터미널입니다.
+딥 블랙(#07080A) + 네온 라임(#B8FF00) 글래스 UI, 전면 한글 라벨, 종목별 가격 가독성,
 **연결된 비트겟 실계좌 잔고 기준** COTA 추천 레버리지, **비트겟 24시간 자동매매**(승률 우선 진입)를 제공합니다.
 
 | 구분 | 링크 |
 | --- | --- |
 | 웹 (GitHub Pages) | <https://hw3238.github.io/bitget-signal-scanner/> |
 | APK 다운로드 | <https://github.com/hw3238/bitget-signal-scanner/releases/latest/download/bitget-crt-scanner.apk> |
-| 현재 버전 | **v1.6.8** (versionCode 22 · 메뉴 `🪙 알트코인 시그널` — 밈·중소형 알트 전용 스캔) |
+| 현재 버전 | **v1.7.0** (versionCode 23 · OKX 터미널 UI 이식 · 메뉴 **19도구**) |
+
+## 🆕 v1.7.0 — 🖥 OKX 터미널 UI·19도구를 비트겟 v2 실데이터로 이식
+
+사용자 요청(`"cota okx앱 그대로 cota 비트겟 앱도 업데이트 해줘"`)에 따라, OKX 판 **v1.1.2** 의 화면·아이콘·도구를
+비트겟 앱(v1.6.8 → v1.7.0)에 옮기고 **마켓 데이터만 비트겟 v2 USDT-M 선물**로 다시 붙였습니다.
+비트겟 COTA 의 핵심 기준(코인 전용 · 7대 매매기법 · 손절폭 1H 3.5%/4H 4.5% · 기법별 조기 손절 · 반익절 본절 SL ·
+모멘텀 반전 익절/트레일링 · 감시 시그널 강제 노출 · 알트 50종 탭 · Supabase 계정/자동매매 설정)은 그대로입니다.
+
+- **프로 트레이딩 터미널 UI** — 딥 블랙 + 네온 라임 글래스 카드, `tabular-nums`, 미니 캔들스틱, 오더북 뎁스 바,
+  시그널 롱숏 편향 배지. 상단 헤더는 `COTA · 비트겟`(거래소 칩)이고 `[data-exchange='bitget']` 테마가 v1.7.0 팔레트를 씁니다.
+- **아이콘** — OKX 판의 미니멀 매트 블랙 + 네온 라임 심볼(`okx-icon-v2`)을 웹(`favicon-32/64`·`apple-touch-icon`·
+  `cota-logo-192/512`·`icon-192/512`·`src/assets/cota-logo.png`)과 안드로이드 적응형 아이콘(`mipmap-*`, 배경 `#07080A`)에 동일 적용.
+- **메뉴 19도구** — OKX v1.1.0 에서 정리한 6종(`Propr 5K 터보`·`차트 도플갱어`·`키맞추기 레이더`·`김프 & 송금 레이더`·
+  `수수료 & 페이백 계산기`·`포지션 사이징 계산기`)을 비트겟 메뉴에서도 제거하고, 19도구를 그대로 옮겼습니다:
+  맞춤 알림·경제지표 / 실시간 뉴스 / **롱숏 심리 레이더** / **펀딩비 차익 레이더** / **오더북 벽** / 고래 체결 테이프 /
+  급등 탐색기 / **고점 숏 탐지기** / **OI·거래량 스파이크** / 청산 자석 / 섹터 자금 순환 / **전 종목 히트맵** /
+  **실시간 포지션 관제탑** / 생존 성적표 / 매매 DNA / 전략 엔진 / **백테스트 랩** + 알트코인 시그널 · 자동매매 CTA.
+- **비트겟 v2 실연동(가짜 값 0)** — `src/api/bitgetIntel.ts` 가 `tickers` · `candles`+`history-candles`(300봉 상한 페이지네이션) ·
+  `current-fund-rate` · `account-long-short` · `position-long-short` · `merge-depth` · `fills` · `open-interest`(티커 `holdingAmount`)를
+  직접 호출합니다. 비트겟 공개 API 는 `access-control-allow-origin: *` 라 **웹에서도 원본 통계**를 씁니다.
+  비트겟이 롱숏 통계를 주지 않는 종목(ADA·PEPE·DOGE 등)만 화면에 `추정` 라벨로 펀딩·체결·추세 기반 대체값을 보여 줍니다.
+- **전수 점검 패치 5종 반영** — ① 토큰화 주식·ETF·원자재 누출 0(`isRwa`·이름 필터, 히트맵·티커·통계 전부)
+  ② 포지션 관제탑 대기 TP/SL 트리거 누락 방지(`orders-plan-pending` → `PositionOrders.mergePending`)
+  ③ 펀딩 연환산 중복 곱 금지(`fundingApr = funding8h × 3 × 365`, 정산 주기는 거래소 값 사용)
+  ④ 도구 진입 시 스크롤 맨 위 · 허브 복귀 시 이전 위치(화면이 짧아져 잘리기 전에 기억) · 탭 전환 시 맨 위
+  ⑤ 버전 안내 `v1.7.0`·칩 19개·거래소 배지 중복 제거·실시간 BTC 시세·롱숏 카운트/라벨 일치·기록 `실현 Nx 합산 수익률`.
+- **네이티브 브리지(v1.7.0 APK)** — `bitgetPartialTp`(50% 반익절) · `bitgetMoveStopToBreakeven`(본절 SL 이동) 추가,
+  `positions()` 가 대기 계획 주문의 트리거를 채웁니다(`PositionOrders.java`, `check:native` 12건).
+- **검증** — `check:intel` 131건(실 API 포함) · `check:autotrade` 386건 · `check:auth` 82건 · `check:alerts` 79건 ·
+  `check:surge` 93건 · `check:innovations` 80건 · `check:cockpit` 57건 · `check:journal` 44건 · `check:exchange` 45건 ·
+  `check:armed` 29건 · `check:adoption` 23건 · `check:settings` 18건 · `check:stops` ALL PASS · `check:native` 5+12건 ·
+  `features-check`(390px 실브라우저 19도구) 통과. APK `versionCode 23` · `versionName 1.7.0`.
 
 ## 🆕 v1.6.8 — 🪙 알트코인 시그널 (메뉴 · 웹 전용)
 
@@ -440,7 +473,7 @@
 - **시황** — 코인 상승/하락/거래대금/펀딩비 TOP에 더해
   **공포·탐욕 지수**(alternative.me), **펀딩비·OI 스퀴즈 레이더**(8시간·연환산 펀딩, 미결제약정,
   롱/숏 스퀴즈 경고 배지), **시황 속보 PNG 카드**(1080px, 스레드·텔레그램 공유용)를 제공합니다.
-- **메뉴(트레이더 올인원)** — 14가지 실전 도구를 모은 허브(+자동매매 = 15도구). 각 도구는 전용 화면으로 열리고 `← 메뉴`로 돌아옵니다.
+- **메뉴(트레이더 올인원)** — v1.7.0 부터 **19가지 실전 도구**(+알트 시그널·자동매매 CTA). 각 도구는 전용 화면으로 열리고 `← 메뉴`로 돌아옵니다.
   - **🐋 고래 체결 테이프** — 현재 거래소의 **유동성 상위 15개 코인** 실시간 체결을 WebSocket 으로 받아
     **$50K/$100K/$250K/$500K 이상 + 매수/매도 + 코인 검색**으로 걸러 보여 줍니다. 같은 코인·같은 방향의 분할 체결은 **2초 창으로 한 줄**로 묶고,
     상단에 **실시간 순매수 vs 순매도 비율 바**와 **고래가 몰린 코인 TOP 3**, 하단에 시각·매수/매도·체결 금액·체결가 테이프(`$500K+` 초대형 강조)를 둡니다.
@@ -541,7 +574,8 @@ npm run check:innovations           # 매매 DNA(시간대·배율·복수매매
 npm run innovations-e2e             # DNA·청산 자석·섹터 레이더 E2E — 기록 재계산·쿨다운 토글·청산가 단조성·섹터 순위 (스크린샷 156~161)
 npm run check:realtime              # 고래 체결 테이프·실시간 뉴스 단위 — 2초 묶음·필터·순매수·거래소 파서·RSS 태깅 + 실 API 스모크(82건)
 npm run realtime-e2e                # 고래 테이프·뉴스 E2E — WS/피드 모킹 · 합침/필터/순매수 · 부분·전면 실패 → 다시 시도 (스크린샷 166~172)
-node scripts/features-check.mjs     # 메뉴 14도구·김프·생존·사이징·수수료·도플갱어·키맞추기·시황 카드 E2E (스크린샷 25~36)
+node scripts/features-check.mjs     # v1.7.0 메뉴 19도구·인텔리전스 8종·주식 누출 0·스크롤 규칙 E2E (스크린샷 25~43)
+npm run check:intel                 # 비트겟 인텔리전스 어댑터 단위+실 API (131건)
 node scripts/toss-ui-check.mjs      # 5탭·코인 집중·한글화·가격·온보딩·COTA 추천·실전 주문 콕핏·공유카드 (스크린샷 45)
 node scripts/coin-logo-check.mjs    # 코인 로고·글자 아바타 폴백·비트겟 바로가기 URL (스크린샷 23)
 node scripts/notify-check.mjs       # 알림 로직 + 설정 UI

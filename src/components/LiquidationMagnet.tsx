@@ -6,7 +6,7 @@ import { fetchBigCandles, mapLimit } from '../api/publicMarket';
 import { oiChangePct, recordOiSnapshot } from '../lib/oiSnapshot';
 import { fmtPct, fmtPrice, fmtTime, fmtVolume } from '../lib/format';
 import { bitgetFuturesUrl, binanceTradeUrl } from '../lib/coinLogo';
-import { openBitgetFutures, openExternalUrl } from '../lib/native';
+import { openExternalUrl } from '../lib/native';
 import { EXCHANGES, type Exchange } from '../lib/exchange';
 import { ArrowUpRightIcon, RefreshIcon } from './Icons';
 import { CoinLogo } from './CoinLogo';
@@ -103,9 +103,7 @@ export function LiquidationMagnet({ exchange, state }: Props) {
   }, [universe.length, exchange]);
 
   const openExchange = (symbol: string) => {
-    void (exchange === 'bitget'
-      ? openBitgetFutures(symbol, bitgetFuturesUrl(symbol))
-      : openExternalUrl(binanceTradeUrl(symbol)));
+    void (exchange === 'bitget' ? openExternalUrl(bitgetFuturesUrl(symbol)) : openExternalUrl(binanceTradeUrl(symbol)));
   };
 
   const top = rows[0];

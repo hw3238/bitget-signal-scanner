@@ -22,7 +22,7 @@ import {
 import { fmtPct, fmtPrice, fmtTime, fmtVolume } from '../lib/format';
 import { copyToClipboard } from '../lib/clipboard';
 import { bitgetFuturesUrl, binanceTradeUrl } from '../lib/coinLogo';
-import { openBitgetFutures, openExternalUrl } from '../lib/native';
+import { openExternalUrl } from '../lib/native';
 import { CoinLogo } from './CoinLogo';
 import { ArrowUpRightIcon, CheckIcon, CopyIcon, RefreshIcon } from './Icons';
 
@@ -433,8 +433,8 @@ export function SurgeExplorer({ exchange, state, account, autoTrade }: Props) {
               <button
                 className="link-btn"
                 onClick={() =>
-                  void (EXCHANGES[exchange].tradable
-                    ? openBitgetFutures(pick.symbol, bitgetFuturesUrl(pick.symbol))
+                  void (exchange === 'bitget'
+                    ? openExternalUrl(bitgetFuturesUrl(pick.symbol))
                     : openExternalUrl(binanceTradeUrl(pick.symbol)))
                 }
                 aria-label={`${pick.base} ${EXCHANGES[exchange].koName} 열기`}

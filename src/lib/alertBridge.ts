@@ -23,7 +23,7 @@ import {
   type CoinAlert,
 } from '../engine/alerts';
 import { buildMacroMessage, dueMacroAlerts, MACRO_EVENTS } from '../engine/macroCalendar';
-import { fetchFundingRates } from '../api/publicMarket';
+import { fetchFundingBoard } from '../api/bitgetIntel';
 import { fetchMarketCandles } from '../api/market';
 import { fetchNewsFeed, mergeNews, NEWS_SOURCES, type NewsItem } from '../api/cryptoNews';
 import { isNativeApp, showNativeNotification } from './native';
@@ -374,15 +374,17 @@ export function useAlertCenter({ exchange, tickers, enabled }: AlertCenterInput)
           }
         }),
       );
-      // 펀딩비 — 비트겟 공개 API (8시간 기준 %)
+      // 펀딩비 — 비트겟 공개 API (정산 주기와 무관하게 8시간 기준 % 로 환산)
       if (list.some((a) => a.kind === 'funding_hot')) {
         try {
-          const funding = await fetchFundingRates();
+          const symbols = [...new Set(list.filter((a) => a.kind === 'funding_hot').map((a) => a.symbol))];
+          const funding = await fetchFundingBoard(symbols, 60);
           for (const a of list) {
             if (a.kind !== 'funding_hot') continue;
             const info = funding.get(a.symbol);
             const q = out.get(a.symbol);
-            if (q && info && Number.isFinite(info.rate)) q.fundingPct = info.rate;
+            if (q && info && Number.isFinite(info.rate))
+              q.fundingPct = info.rate * (8 / (info.interval || 8));
           }
         } catch {
           /* 펀딩 실패 — 다음 주기 */

@@ -1,7 +1,7 @@
 {
-  "versionCode": 22,
-  "versionName": "1.6.8",
+  "versionCode": 23,
+  "versionName": "1.7.0",
   "apk": "https://github.com/hw3238/bitget-signal-scanner/releases/latest/download/bitget-crt-scanner.apk",
   "web": "https://hw3238.github.io/bitget-signal-scanner/",
-  "notes": "알트코인 시그널 — 메뉴에서 밈·중소형 알트 전용 스캔(주요 20종 제외 · 24h $1M+ · 상위 50개 · 7대 전략 동일)"
+  "notes": "v1.7.0 — 비트겟 앱에 OKX 터미널 UI 이식: 메뉴 19도구(롱숏 심리·펀딩비 차익·오더북 벽·OI 스파이크·히트맵·백테스트 랩·포지션 관제탑·고점 숏) · 새 매트 블랙·네온 라임 아이콘"
 }

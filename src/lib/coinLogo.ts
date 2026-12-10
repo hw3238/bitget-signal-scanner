@@ -4,7 +4,7 @@ import type { AssetClass } from '../engine/types';
  * 코인 로고 아이콘 — 저장소에 내장된 `public/coin-icons/*.png`
  *
  * 아이콘은 `scripts/fetch-coin-icons.mjs` 가 생성 시점에 실제 HTTP 200으로 검증해 받아 둔다
- * (OKX 자산 아이콘 → Binance → CoinCap 순서). 미리 받아 두면
+ * (비트겟 자산 아이콘 → Binance → CoinCap 순서). 미리 받아 두면
  *  · 없는 코인에 요청을 보내 콘솔에 404를 남기지 않고,
  *  · 같은 출처 파일이라 CORS·캔버스 오염이 없으며,
  *  · 앱(WebView)에서도 즉시 뜬다.

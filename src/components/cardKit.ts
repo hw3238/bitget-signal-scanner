@@ -142,7 +142,7 @@ export function cardFooter(ctx: CanvasRenderingContext2D, height: number, note: 
   ctx.lineTo(CARD_W - pad, height - 54);
   ctx.stroke();
   txt(ctx, note, pad, height - 32, { size: 10, weight: 500, color: K.sub });
-  txt(ctx, 'cota · hw3238.github.io/bitget-signal-scanner', CARD_W - pad, height - 32, {
+  txt(ctx, 'cota bitget · hw3238.github.io/bitget-signal-scanner', CARD_W - pad, height - 32, {
     size: 9,
     weight: 600,
     color: K.sub,

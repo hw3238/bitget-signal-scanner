@@ -1,0 +1,2624 @@
+/* =========================================================================
+   COTA 비트겟 — 프로 트레이딩 터미널 테마 (v1.7.0)
+   · 딥 블랙(#07080A) 베이스 + 네온 라임(#B8FF00) 포인트 + 크림슨(#FF4D6A)
+   · 유리(glass) 카드 · 1px 하이라이트 보더 · 레이디얼 글로우 · tabular-nums
+   · 이 파일은 styles.css **뒤에** 로드되어 비트겟 화면만 한 단계 더 밀어 올린다.
+   · 모든 규칙은 `[data-exchange='bitget']` 로 스코프되어 다른 테마에는 닿지 않는다.
+   ========================================================================= */
+
+[data-exchange='bitget'] {
+  --bg: #07080a;
+  --bg-2: #0a0c10;
+  --card: #0c0e12;
+  --card-2: #111418;
+  --card-3: #161a1f;
+  --ink: #f2f5ec;
+  --ink-2: #b6bfae;
+  --sub: #77806f;
+  --line: #1e241c;
+  --line-soft: #141812;
+  --blue: #b8ff00;
+  --blue-2: #9be600;
+  --blue-soft: rgba(184, 255, 0, 0.12);
+  --up: #3ce68b;
+  --up-soft: rgba(60, 230, 139, 0.13);
+  --down: #ff4d6a;
+  --down-soft: rgba(255, 77, 106, 0.13);
+  --long: #3ce68b;
+  --long-soft: rgba(60, 230, 139, 0.13);
+  --short: #ff4d6a;
+  --short-soft: rgba(255, 77, 106, 0.13);
+  --accent: #b8ff00;
+  --accent-2: #d6ff5c;
+  --accent-soft: rgba(184, 255, 0, 0.12);
+  --accent-ink: #0a0c02;
+  --on-accent: #080a02;
+  --amber: #ffc15e;
+  --amber-soft: rgba(255, 193, 94, 0.12);
+  --green: #3ce68b;
+  --green-soft: rgba(60, 230, 139, 0.13);
+  --bar-bg: rgba(7, 8, 10, 0.72);
+  --overlay: rgba(255, 255, 255, 0.05);
+  --radius: 18px;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 48px -28px rgba(0, 0, 0, 0.95);
+  --shadow-sm: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 10px 24px -18px rgba(0, 0, 0, 0.9);
+  --intel-glass: linear-gradient(180deg, rgba(23, 27, 22, 0.92) 0%, rgba(11, 13, 11, 0.94) 100%);
+  --intel-hairline: rgba(255, 255, 255, 0.065);
+  --intel-lime-glow: 0 0 0 1px rgba(184, 255, 0, 0.22), 0 12px 30px -14px rgba(184, 255, 0, 0.35);
+  color-scheme: dark;
+}
+
+/* ---------- 배경: 상단 레이디얼 글로우 + 미세 그리드 ---------- */
+[data-exchange='bitget'] body,
+[data-exchange='bitget'] .app {
+  background-color: #07080a;
+  background-image:
+    radial-gradient(120% 52% at 50% -12%, rgba(184, 255, 0, 0.1) 0%, rgba(7, 8, 10, 0) 62%),
+    radial-gradient(70% 38% at 100% -6%, rgba(72, 110, 255, 0.07) 0%, rgba(7, 8, 10, 0) 70%),
+    linear-gradient(180deg, #08090c 0%, #07080a 46%, #050608 100%);
+  background-attachment: fixed;
+}
+
+[data-exchange='bitget'] .app {
+  position: relative;
+}
+
+[data-exchange='bitget'] .app::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.014) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.014) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(90% 46% at 50% 0%, #000 0%, transparent 72%);
+  -webkit-mask-image: radial-gradient(90% 46% at 50% 0%, #000 0%, transparent 72%);
+}
+
+[data-exchange='bitget'] .app-main,
+[data-exchange='bitget'] .app-bar {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- 숫자는 전부 고정폭 정렬 ---------- */
+[data-exchange='bitget'] .app,
+[data-exchange='bitget'] .app * {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* ---------- 상단 바: 유리 + 라임 헤어라인 ---------- */
+[data-exchange='bitget'] .app-bar {
+  background: linear-gradient(180deg, rgba(9, 11, 9, 0.92) 0%, rgba(7, 8, 10, 0.74) 100%);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border-bottom: 1px solid rgba(184, 255, 0, 0.09);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -30px rgba(0, 0, 0, 1);
+}
+
+[data-exchange='bitget'] .brand-broker {
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--blue);
+  opacity: 0.9;
+  margin-left: 2px;
+  padding: 1px 5px;
+  border: 1px solid color-mix(in srgb, var(--blue) 35%, transparent);
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+/* 좁은 화면(휴대폰)에서는 헤더 거래소 칩이 이미 '비트겟'을 보여 주므로 배지 중복을 없앤다. */
+@media (max-width: 480px) {
+  [data-exchange='bitget'] .brand-broker {
+    display: none;
+  }
+}
+
+[data-exchange='bitget'] .brand-text b {
+  letter-spacing: 0.06em;
+  font-weight: 900;
+  background: linear-gradient(92deg, #f4ffe0 0%, #b8ff00 58%, #8fe000 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+[data-exchange='bitget'] .brand-text span {
+  color: var(--sub);
+  letter-spacing: 0.01em;
+}
+
+[data-exchange='bitget'] .exchange-chip {
+  border: 1px solid rgba(184, 255, 0, 0.24);
+  background: linear-gradient(180deg, rgba(184, 255, 0, 0.14), rgba(184, 255, 0, 0.05));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4) inset, 0 8px 22px -16px rgba(184, 255, 0, 0.6);
+}
+
+[data-exchange='bitget'] .exchange-chip b {
+  color: var(--accent-2);
+  letter-spacing: 0.08em;
+}
+
+[data-exchange='bitget'] .auth-chip {
+  border: 1px solid var(--intel-hairline);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* ---------- 카드: 유리 + 1px 하이라이트 ---------- */
+[data-exchange='bitget'] :is(
+    .summary-card,
+    .signal-card,
+    .menu-hero,
+    .menu-row,
+    .menu-auto,
+    .menu-alt-cta,
+    .mv-card,
+    .mv-panel,
+    .auto-card,
+    .auto-section,
+    .auto-hero,
+    .settings-card,
+    .history-card,
+    .dna-card,
+    .engine-card,
+    .share-frame,
+    .exchange-gate-inner,
+    .exchange-option,
+    .exchange-sheet,
+    .alerts-card,
+    .news-card,
+    .whale-card,
+    .surge-card,
+    .po-card,
+    .intel-panel
+  ) {
+  background: var(--intel-glass);
+  border: 1px solid var(--intel-hairline);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px) saturate(120%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+}
+
+[data-exchange='bitget'] .summary-card {
+  position: relative;
+  overflow: hidden;
+}
+
+[data-exchange='bitget'] .summary-card::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(184, 255, 0, 0.55), transparent);
+}
+
+/* ---------- 칩·세그먼트·배지 ---------- */
+[data-exchange='bitget'] :is(.counter, .segmented, .select-pill, .quick-chip, .source-chip, .speed-chip) {
+  border: 1px solid var(--intel-hairline);
+  background: rgba(255, 255, 255, 0.028);
+}
+
+[data-exchange='bitget'] :is(.segmented button.on, .quick-chip.on, .menu-chip.on) {
+  background: linear-gradient(180deg, rgba(184, 255, 0, 0.22), rgba(184, 255, 0, 0.1));
+  border-color: rgba(184, 255, 0, 0.42);
+  color: var(--accent-2);
+  box-shadow: 0 0 0 1px rgba(184, 255, 0, 0.12) inset, 0 6px 18px -14px rgba(184, 255, 0, 0.8);
+}
+
+[data-exchange='bitget'] .counter.long {
+  color: var(--up);
+  border-color: rgba(60, 230, 139, 0.26);
+  background: rgba(60, 230, 139, 0.08);
+}
+
+[data-exchange='bitget'] .counter.short {
+  color: var(--down);
+  border-color: rgba(255, 77, 106, 0.26);
+  background: rgba(255, 77, 106, 0.08);
+}
+
+[data-exchange='bitget'] .counter.alt {
+  color: var(--accent-2);
+  border-color: rgba(184, 255, 0, 0.28);
+  background: rgba(184, 255, 0, 0.08);
+}
+
+[data-exchange='bitget'] .dot-live {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(184, 255, 0, 0.14), 0 0 12px rgba(184, 255, 0, 0.7);
+}
+
+/* ---------- 버튼 ---------- */
+[data-exchange='bitget'] :is(.ghost-btn, .icon-btn, .menu-back) {
+  border: 1px solid var(--intel-hairline);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+[data-exchange='bitget'] :is(.primary-btn, .summary-refresh, .auto-primary, .intel-cta) {
+  background: linear-gradient(180deg, #d6ff5c 0%, #b8ff00 46%, #96d400 100%);
+  color: #0a0c02;
+  border: 1px solid rgba(214, 255, 92, 0.7);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 14px 30px -16px rgba(184, 255, 0, 0.65);
+  font-weight: 800;
+}
+
+[data-exchange='bitget'] :is(.primary-btn, .summary-refresh, .auto-primary):active {
+  transform: translateY(1px);
+}
+
+/* ---------- 하단 내비 ---------- */
+[data-exchange='bitget'] .bottom-nav {
+  background: linear-gradient(180deg, rgba(9, 11, 9, 0.86), rgba(6, 7, 9, 0.97));
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border-top: 1px solid rgba(184, 255, 0, 0.1);
+  box-shadow: 0 -18px 40px -28px rgba(0, 0, 0, 1);
+}
+
+[data-exchange='bitget'] .bottom-nav button.on {
+  color: var(--accent-2);
+}
+
+[data-exchange='bitget'] .bottom-nav button.on .nav-icon {
+  filter: drop-shadow(0 0 10px rgba(184, 255, 0, 0.55));
+}
+
+[data-exchange='bitget'] .nav-badge {
+  background: var(--accent);
+  color: #0a0c02;
+  box-shadow: 0 0 10px rgba(184, 255, 0, 0.6);
+}
+
+/* ---------- 차트 카드 ---------- */
+[data-exchange='bitget'] .mini-chart {
+  background:
+    radial-gradient(80% 120% at 50% 0%, rgba(184, 255, 0, 0.05), transparent 70%),
+    linear-gradient(180deg, rgba(10, 12, 10, 0.9), rgba(6, 7, 8, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+[data-exchange='bitget'] .mini-candles {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+[data-exchange='bitget'] .mini-label {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  background: rgba(7, 8, 10, 0.82);
+  border: 1px solid var(--intel-hairline);
+}
+
+[data-exchange='bitget'] .mini-label.target {
+  color: var(--up);
+  border-color: rgba(60, 230, 139, 0.35);
+}
+
+[data-exchange='bitget'] .mini-label.stop {
+  color: var(--down);
+  border-color: rgba(255, 77, 106, 0.35);
+}
+
+/* ---------- 스크롤·포커스 ---------- */
+[data-exchange='bitget'] ::-webkit-scrollbar-thumb {
+  background: #232a20;
+}
+
+[data-exchange='bitget'] :focus-visible {
+  outline: 2px solid rgba(184, 255, 0, 0.55);
+  outline-offset: 2px;
+}
+
+/* ---------- 로딩 스켈레톤 ---------- */
+[data-exchange='bitget'] .sk-line,
+[data-exchange='bitget'] .sk-chart {
+  background: linear-gradient(90deg, #10140f 0%, #1b2317 40%, #10140f 80%);
+  background-size: 220% 100%;
+  animation: intel-shimmer 1.5s linear infinite;
+}
+
+@keyframes intel-shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+/* =========================================================================
+   비트겟 인텔리전스 공용 컴포넌트 (롱숏·펀딩·오더북)
+   ========================================================================= */
+
+.intel-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.intel-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 16px 16px 14px;
+  background:
+    radial-gradient(120% 160% at 100% -20%, rgba(184, 255, 0, 0.16), transparent 58%),
+    linear-gradient(180deg, rgba(22, 27, 20, 0.96), rgba(10, 12, 10, 0.96));
+  border: 1px solid rgba(184, 255, 0, 0.16);
+  box-shadow: var(--shadow);
+}
+
+.intel-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(184, 255, 0, 0.6), transparent);
+}
+
+.intel-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.intel-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-2);
+}
+
+.intel-hero h2 {
+  margin: 6px 0 4px;
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.intel-hero p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--sub);
+}
+
+.intel-hero-metric {
+  text-align: right;
+  flex: 0 0 auto;
+}
+
+.intel-hero-metric b {
+  display: block;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: var(--accent-2);
+}
+
+.intel-hero-metric span {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--sub);
+  text-transform: uppercase;
+}
+
+.intel-stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.intel-stat {
+  border-radius: 13px;
+  border: 1px solid var(--intel-hairline);
+  background: rgba(255, 255, 255, 0.026);
+  padding: 10px 11px;
+}
+
+.intel-stat span {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--sub);
+  letter-spacing: 0.02em;
+}
+
+.intel-stat b {
+  display: block;
+  margin-top: 3px;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.intel-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.intel-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  border: 1px solid var(--intel-hairline);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.intel-seg button {
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.intel-seg button.on {
+  background: linear-gradient(180deg, rgba(184, 255, 0, 0.24), rgba(184, 255, 0, 0.1));
+  color: var(--accent-2);
+  box-shadow: 0 0 0 1px rgba(184, 255, 0, 0.3) inset;
+}
+
+.intel-refresh {
+  margin-left: auto;
+  border: 1px solid rgba(184, 255, 0, 0.25);
+  background: rgba(184, 255, 0, 0.08);
+  color: var(--accent-2);
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 7px 11px;
+  border-radius: 10px;
+}
+
+/* 롱숏 비율 바 */
+.intel-bias-bar {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: linear-gradient(90deg, rgba(255, 77, 106, 0.34) 0%, rgba(255, 77, 106, 0.16) 50%, rgba(60, 230, 139, 0.16) 50%, rgba(60, 230, 139, 0.34) 100%);
+  border: 1px solid var(--intel-hairline);
+}
+
+.intel-bias-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(90deg, rgba(60, 230, 139, 0.95), rgba(184, 255, 0, 0.95));
+  box-shadow: 0 0 14px rgba(184, 255, 0, 0.45);
+}
+
+.intel-bias-bar.short i {
+  left: auto;
+  right: 0;
+  background: linear-gradient(270deg, rgba(255, 77, 106, 0.95), rgba(255, 120, 90, 0.95));
+  box-shadow: 0 0 14px rgba(255, 77, 106, 0.45);
+}
+
+.intel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.intel-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--intel-hairline);
+  background: linear-gradient(180deg, rgba(22, 26, 21, 0.9), rgba(11, 13, 11, 0.9));
+}
+
+.intel-row .intel-row-main {
+  min-width: 0;
+}
+
+.intel-row b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.intel-row small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--sub);
+}
+
+.intel-row .intel-row-side {
+  text-align: right;
+}
+
+.intel-row .intel-row-side b {
+  font-size: 14px;
+}
+
+.intel-meter {
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.intel-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(60, 230, 139, 0.85), rgba(184, 255, 0, 0.9));
+}
+
+.intel-meter.warn i {
+  background: linear-gradient(90deg, rgba(255, 193, 94, 0.9), rgba(255, 77, 106, 0.9));
+}
+
+.intel-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--intel-hairline);
+  color: var(--ink-2);
+}
+
+.intel-tag.long {
+  color: var(--up);
+  border-color: rgba(60, 230, 139, 0.35);
+  background: rgba(60, 230, 139, 0.1);
+}
+
+.intel-tag.short {
+  color: var(--down);
+  border-color: rgba(255, 77, 106, 0.35);
+  background: rgba(255, 77, 106, 0.1);
+}
+
+.intel-tag.lime {
+  color: var(--accent-2);
+  border-color: rgba(184, 255, 0, 0.35);
+  background: rgba(184, 255, 0, 0.1);
+}
+
+.intel-tag.hot {
+  color: #ffd08a;
+  border-color: rgba(255, 193, 94, 0.4);
+  background: rgba(255, 193, 94, 0.1);
+}
+
+/* 오더북 */
+.intel-book {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.intel-book-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(72px, 1fr) minmax(84px, 1fr) 72px;
+  gap: 8px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.intel-book-row .intel-book-depth {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  opacity: 0.16;
+}
+
+.intel-book-row.ask .intel-book-depth {
+  background: linear-gradient(90deg, transparent, #ff4d6a);
+}
+
+.intel-book-row.bid .intel-book-depth {
+  background: linear-gradient(90deg, transparent, #3ce68b);
+}
+
+.intel-book-row.ask .intel-book-price {
+  color: var(--down);
+}
+
+.intel-book-row.bid .intel-book-price {
+  color: var(--up);
+}
+
+.intel-book-row span {
+  position: relative;
+  z-index: 1;
+  text-align: right;
+}
+
+.intel-book-row span:first-child {
+  text-align: left;
+}
+
+.intel-book-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  margin: 6px 0;
+  border-radius: 10px;
+  border: 1px dashed rgba(184, 255, 0, 0.3);
+  background: rgba(184, 255, 0, 0.05);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.intel-book-mid b {
+  font-size: 16px;
+  color: var(--accent-2);
+}
+
+/* 펀딩 카운트다운 */
+.intel-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 800;
+  color: var(--accent-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.intel-countdown i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  animation: intel-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes intel-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.intel-funding-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 34px;
+}
+
+.intel-funding-bars i {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(180deg, rgba(184, 255, 0, 0.9), rgba(184, 255, 0, 0.25));
+}
+
+.intel-funding-bars i.neg {
+  background: linear-gradient(180deg, rgba(255, 77, 106, 0.9), rgba(255, 77, 106, 0.25));
+}
+
+/* 알림/빈 상태 */
+.intel-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 77, 106, 0.3);
+  background: rgba(255, 77, 106, 0.08);
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffc2cd;
+}
+
+.intel-empty {
+  padding: 22px 12px;
+  text-align: center;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+
+/* 시그널 카드 편향 배지 */
+.intel-bias-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  border: 1px solid var(--intel-hairline);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--ink-2);
+}
+
+.intel-bias-chip.long {
+  color: var(--up);
+  border-color: rgba(60, 230, 139, 0.35);
+  background: rgba(60, 230, 139, 0.09);
+}
+
+.intel-bias-chip.short {
+  color: var(--down);
+  border-color: rgba(255, 77, 106, 0.35);
+  background: rgba(255, 77, 106, 0.09);
+}
+
+.intel-bias-chip.contra {
+  color: #ffd08a;
+  border-color: rgba(255, 193, 94, 0.4);
+  background: rgba(255, 193, 94, 0.1);
+}
+
+@media (max-width: 640px) {
+  .intel-stat-row {
+    gap: 6px;
+  }
+  .intel-stat b {
+    font-size: 15px;
+  }
+  .intel-hero h2 {
+    font-size: 19px;
+  }
+}
+
+/* ---------- 오더북 화면 ---------- */
+.intel-panel {
+  border-radius: 18px;
+  padding: 14px;
+  background: var(--intel-glass);
+  border: 1px solid var(--intel-hairline);
+  box-shadow: var(--shadow);
+}
+
+.intel-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.intel-panel-head b {
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.intel-panel-head span {
+  font-size: 11px;
+}
+
+.intel-book-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.intel-book-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.intel-book-title b {
+  display: block;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.intel-book-title small {
+  display: block;
+  margin-top: 1px;
+  font-size: 10.5px;
+  color: var(--sub);
+}
+
+.intel-book-imbalance {
+  display: flex;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.intel-book-symbols {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 10px 0 2px;
+  margin-top: 10px;
+  scrollbar-width: none;
+}
+
+.intel-book-symbols::-webkit-scrollbar {
+  display: none;
+}
+
+.intel-sym-chip {
+  flex: 0 0 auto;
+  border: 1px solid var(--intel-hairline);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 6px 10px;
+  border-radius: 999px;
+}
+
+.intel-sym-chip.on {
+  color: var(--accent-2);
+  border-color: rgba(184, 255, 0, 0.45);
+  background: rgba(184, 255, 0, 0.12);
+  box-shadow: 0 0 0 1px rgba(184, 255, 0, 0.12) inset;
+}
+
+.intel-note {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.intel-wall {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid rgba(184, 255, 0, 0.22);
+  background: linear-gradient(180deg, rgba(184, 255, 0, 0.08), rgba(184, 255, 0, 0.03));
+}
+
+.intel-wall b {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.intel-wall span:last-child {
+  font-size: 11px;
+}
+
+.intel-spark {
+  display: block;
+  margin-top: 4px;
+  margin-left: auto;
+  opacity: 0.9;
+}
+
+.intel-bias-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 2px;
+}
+
+/* =========================================================================
+   시장 스트립 — 터미널 헤더 티커 줄
+   ========================================================================= */
+.intel-strip {
+  position: relative;
+  border-radius: 16px;
+  padding: 10px 12px 9px;
+  background:
+    radial-gradient(120% 180% at 0% -40%, rgba(184, 255, 0, 0.08), transparent 60%),
+    linear-gradient(180deg, rgba(18, 22, 17, 0.94), rgba(9, 11, 9, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 14px 30px -22px rgba(0, 0, 0, 1);
+  overflow: hidden;
+}
+
+.intel-strip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.intel-strip-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-2);
+}
+
+.intel-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  animation: intel-pulse 1.8s ease-in-out infinite;
+}
+
+.intel-strip-meta {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
+.intel-strip-rows {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.intel-tick {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 6px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.022);
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.intel-tick:active {
+  background: rgba(184, 255, 0, 0.07);
+  border-color: rgba(184, 255, 0, 0.35);
+}
+
+.intel-tick-base {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+
+.intel-tick-price {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.intel-tick-change {
+  grid-column: 1 / -1;
+  font-size: 10.5px;
+  font-weight: 800;
+  margin-top: -2px;
+}
+
+.intel-tick-funding {
+  grid-column: 1 / -1;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
+.intel-breadth {
+  position: relative;
+  height: 3px;
+  margin-top: 9px;
+  border-radius: 999px;
+  background: rgba(255, 77, 106, 0.5);
+  overflow: hidden;
+}
+
+.intel-breadth i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, rgba(60, 230, 139, 0.9), rgba(184, 255, 0, 0.9));
+}
+
+@media (max-width: 420px) {
+  .intel-strip-rows {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .intel-tick {
+    padding: 6px 6px;
+    grid-template-columns: 18px minmax(0, 1fr);
+  }
+  .intel-tick-price {
+    font-size: 11.5px;
+  }
+}
+
+/* =========================================================================
+   시그널 카드 · 요약 카드 — 터미널 밀도 업그레이드
+   ========================================================================= */
+[data-exchange='bitget'] .signal-card {
+  overflow: hidden;
+  border-radius: 16px;
+  padding: 14px 14px 13px;
+  gap: 9px;
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(184, 255, 0, 0.045), transparent 55%),
+    linear-gradient(180deg, rgba(19, 23, 18, 0.94), rgba(10, 12, 10, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.065);
+}
+
+[data-exchange='bitget'] .signal-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--up), rgba(60, 230, 139, 0) 62%);
+  opacity: 0.85;
+}
+
+[data-exchange='bitget'] .signal-card.short::before {
+  background: linear-gradient(90deg, var(--down), rgba(255, 77, 106, 0) 62%);
+}
+
+[data-exchange='bitget'] .signal-card:hover {
+  border-color: rgba(184, 255, 0, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 40px -26px rgba(0, 0, 0, 1),
+    0 0 0 1px rgba(184, 255, 0, 0.06);
+}
+
+[data-exchange='bitget'] .signal-card .price {
+  font-size: 29px;
+  font-weight: 900;
+  letter-spacing: -1.1px;
+}
+
+[data-exchange='bitget'] .signal-card .roi-value {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -1px;
+}
+
+[data-exchange='bitget'] .signal-card .rr-pill {
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.028);
+}
+
+[data-exchange='bitget'] .signal-card .rr-pill b {
+  color: var(--accent-2);
+}
+
+[data-exchange='bitget'] .badge-col .badge {
+  border-radius: 7px;
+  letter-spacing: 0.01em;
+}
+
+[data-exchange='bitget'] .badge-col .badge.rec {
+  background: linear-gradient(180deg, rgba(184, 255, 0, 0.22), rgba(184, 255, 0, 0.1));
+  color: var(--accent-2);
+  border: 1px solid rgba(184, 255, 0, 0.35);
+}
+
+/* 요약 카드 — 필터를 더 촘촘하게 */
+[data-exchange='bitget'] .summary-card {
+  border-radius: 16px;
+  padding: 14px;
+  gap: 0;
+}
+
+[data-exchange='bitget'] .summary-title {
+  letter-spacing: -0.02em;
+}
+
+[data-exchange='bitget'] .summary-title b {
+  font-size: 24px;
+  font-weight: 900;
+}
+
+[data-exchange='bitget'] .counter-row {
+  gap: 5px;
+}
+
+[data-exchange='bitget'] .counter {
+  font-size: 11px;
+  padding: 4px 9px;
+  border-radius: 999px;
+}
+
+[data-exchange='bitget'] .search-box {
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+[data-exchange='bitget'] .filter-grid {
+  gap: 7px;
+}
+
+[data-exchange='bitget'] .rescan {
+  background: linear-gradient(180deg, #d6ff5c 0%, #b8ff00 48%, #93cf00 100%);
+  color: #080a02;
+  border: 1px solid rgba(214, 255, 92, 0.55);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45) inset, 0 12px 26px -16px rgba(184, 255, 0, 0.7);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.intel-est {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--accent-2);
+  border: 1px solid rgba(184, 255, 0, 0.28);
+  background: rgba(184, 255, 0, 0.08);
+  vertical-align: 1px;
+}
+
+@media (max-width: 420px) {
+  .intel-row {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    padding: 9px 10px;
+    gap: 8px;
+  }
+  .intel-row small {
+    font-size: 10.5px;
+  }
+}
+
+/* 롱숏 레이더 행 — 제목만 블록, 수치 b 는 인라인(줄바꿈 방지) */
+.intel-row small b {
+  display: inline;
+  font-size: inherit;
+  font-weight: 900;
+}
+
+.intel-row small {
+  line-height: 1.45;
+}
+
+.intel-row .intel-bias-bar {
+  margin-top: 6px;
+}
+
+.intel-row .intel-row-side .intel-spark {
+  margin-top: 2px;
+}
+
+/* =====================================================================
+   v1.1.0 신규 화면 — 스파이크 레이더 · 포지션 관제탑 · 마켓 히트맵 · 백테스트 랩
+   ===================================================================== */
+
+/* ---------- ⚡ 스파이크 레이더 ---------- */
+[data-exchange='bitget'] .spike-row .intel-row-main > b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+[data-exchange='bitget'] .spike-row .spike-note {
+  color: var(--ink-2);
+  font-weight: 700;
+}
+
+[data-exchange='bitget'] .spike-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+[data-exchange='bitget'] .spike-action {
+  border: 1px solid rgba(184, 255, 0, 0.26);
+  background: rgba(184, 255, 0, 0.07);
+  color: var(--accent-2);
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 5px 9px;
+  border-radius: 8px;
+}
+
+[data-exchange='bitget'] .spike-action:active {
+  transform: scale(0.97);
+}
+
+[data-exchange='bitget'] .spike-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 76px;
+}
+
+[data-exchange='bitget'] .spike-side > b {
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+[data-exchange='bitget'] .spike-side small {
+  white-space: nowrap;
+}
+
+/* ---------- 📊 포지션 관제탑 ---------- */
+[data-exchange='bitget'] .pos-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+[data-exchange='bitget'] .pos-toolbar .intel-refresh {
+  margin-left: 0;
+}
+
+[data-exchange='bitget'] .pos-preview-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--intel-hairline);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 7px 11px;
+  border-radius: 10px;
+}
+
+[data-exchange='bitget'] .pos-preview-toggle i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sub);
+  transition: background 0.2s, box-shadow 0.2s;
+}
+
+[data-exchange='bitget'] .pos-preview-toggle.on {
+  color: #ffd08a;
+  border-color: rgba(255, 193, 94, 0.34);
+  background: rgba(255, 193, 94, 0.09);
+}
+
+[data-exchange='bitget'] .pos-preview-toggle.on i {
+  background: var(--amber);
+  box-shadow: 0 0 9px rgba(255, 193, 94, 0.85);
+}
+
+[data-exchange='bitget'] .pos-native-note {
+  font-size: 10.5px;
+  color: var(--sub);
+}
+
+[data-exchange='bitget'] .intel-alert.preview {
+  border-color: rgba(255, 193, 94, 0.32);
+  background: rgba(255, 193, 94, 0.08);
+  color: #ffd08a;
+}
+
+[data-exchange='bitget'] .pos-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-exchange='bitget'] .pos-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+[data-exchange='bitget'] .pos-head {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+[data-exchange='bitget'] .pos-title b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+[data-exchange='bitget'] .pos-title small {
+  display: block;
+  margin-top: 3px;
+  font-size: 10.5px;
+  color: var(--sub);
+}
+
+[data-exchange='bitget'] .pos-pnl {
+  text-align: right;
+}
+
+[data-exchange='bitget'] .pos-pnl b {
+  display: block;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+[data-exchange='bitget'] .pos-pnl span {
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+[data-exchange='bitget'] .pos-meter-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  margin: 4px 0 7px;
+  background: linear-gradient(90deg, rgba(255, 77, 106, 0.4), rgba(255, 255, 255, 0.07) 48%, rgba(60, 230, 139, 0.4));
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+}
+
+[data-exchange='bitget'] .pos-meter-track i {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+[data-exchange='bitget'] .pos-meter-liq {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--down);
+  box-shadow: 0 0 8px rgba(255, 77, 106, 0.7);
+}
+
+[data-exchange='bitget'] .pos-meter-entry {
+  width: 2px;
+  height: 16px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+[data-exchange='bitget'] .pos-meter-mark {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px rgba(184, 255, 0, 0.8);
+}
+
+[data-exchange='bitget'] .pos-meter-mark.short {
+  background: var(--down);
+  box-shadow: 0 0 12px rgba(255, 77, 106, 0.8);
+}
+
+[data-exchange='bitget'] .pos-meter-tp {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--up);
+}
+
+[data-exchange='bitget'] .pos-meter-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
+[data-exchange='bitget'] .pos-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+[data-exchange='bitget'] .pos-dist {
+  font-size: 10.5px;
+  color: var(--sub);
+}
+
+[data-exchange='bitget'] .pos-dist b {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+[data-exchange='bitget'] .pos-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+[data-exchange='bitget'] .pos-btn {
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 10.5px;
+  font-weight: 800;
+  border: 1px solid var(--intel-hairline);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink-2);
+}
+
+[data-exchange='bitget'] .pos-btn.partial {
+  color: var(--accent-2);
+  border-color: rgba(184, 255, 0, 0.32);
+  background: rgba(184, 255, 0, 0.09);
+}
+
+[data-exchange='bitget'] .pos-btn.breakeven {
+  color: #ffd08a;
+  border-color: rgba(255, 193, 94, 0.3);
+  background: rgba(255, 193, 94, 0.08);
+}
+
+[data-exchange='bitget'] .pos-btn.close {
+  color: var(--down);
+  border-color: rgba(255, 77, 106, 0.36);
+  background: rgba(255, 77, 106, 0.1);
+}
+
+[data-exchange='bitget'] .pos-btn:disabled {
+  opacity: 0.5;
+}
+
+[data-exchange='bitget'] .pos-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  width: min(calc(100% - 24px), 560px);
+  z-index: 60;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  border: 1px solid rgba(184, 255, 0, 0.3);
+  background: rgba(14, 20, 8, 0.97);
+  color: var(--accent-2);
+  box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.95);
+}
+
+[data-exchange='bitget'] .pos-toast.warn {
+  border-color: rgba(255, 77, 106, 0.4);
+  background: rgba(26, 8, 12, 0.96);
+  color: #ffb3c0;
+}
+
+/* ---------- 🗺️ 마켓 히트맵 ---------- */
+[data-exchange='bitget'] .heat-panel {
+  padding: 10px;
+}
+
+[data-exchange='bitget'] .heat-scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 2px 8px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--sub);
+}
+
+[data-exchange='bitget'] .heat-scale-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff4d6a, #262a26 50%, #22e07a);
+}
+
+[data-exchange='bitget'] .heat-map {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 100 / 132;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0a0c0a;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+}
+
+[data-exchange='bitget'] .heat-tile {
+  position: absolute;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  overflow: hidden;
+  transition: filter 0.15s;
+}
+
+[data-exchange='bitget'] .heat-tile:active {
+  filter: brightness(1.25);
+}
+
+[data-exchange='bitget'] .heat-tile.on {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  z-index: 2;
+}
+
+[data-exchange='bitget'] .heat-tile-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 3px 4px;
+  text-align: left;
+  line-height: 1.05;
+}
+
+[data-exchange='bitget'] .heat-tile-inner b {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+[data-exchange='bitget'] .heat-tile-inner em {
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 800;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+[data-exchange='bitget'] .heat-seg {
+  flex-wrap: wrap;
+}
+
+[data-exchange='bitget'] .heat-detail-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  font-size: 10.5px;
+}
+
+[data-exchange='bitget'] .heat-detail .intel-panel-head b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- 🧪 백테스트 랩 ---------- */
+[data-exchange='bitget'] .lab-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+[data-exchange='bitget'] .lab-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+[data-exchange='bitget'] .lab-field > label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--sub);
+}
+
+[data-exchange='bitget'] .lab-symbol-row {
+  display: flex;
+  gap: 6px;
+}
+
+[data-exchange='bitget'] .lab-symbol-row input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--intel-hairline);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+  padding: 0 11px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+[data-exchange='bitget'] .lab-symbol-row input:focus {
+  outline: none;
+  border-color: rgba(184, 255, 0, 0.5);
+  box-shadow: 0 0 0 3px rgba(184, 255, 0, 0.12);
+}
+
+[data-exchange='bitget'] .lab-apply {
+  border-radius: 10px;
+  border: 1px solid rgba(184, 255, 0, 0.3);
+  background: rgba(184, 255, 0, 0.1);
+  color: var(--accent-2);
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 0 14px;
+}
+
+[data-exchange='bitget'] .lab-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+[data-exchange='bitget'] .lab-chip {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--intel-hairline);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+[data-exchange='bitget'] .lab-chip.on {
+  color: var(--accent-2);
+  border-color: rgba(184, 255, 0, 0.45);
+  background: rgba(184, 255, 0, 0.12);
+  box-shadow: 0 0 0 1px rgba(184, 255, 0, 0.12) inset;
+}
+
+[data-exchange='bitget'] .lab-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+[data-exchange='bitget'] .lab-number {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--sub);
+}
+
+[data-exchange='bitget'] .lab-number input {
+  width: 88px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--intel-hairline);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+  padding: 0 9px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+[data-exchange='bitget'] .lab-number input:focus {
+  outline: none;
+  border-color: rgba(184, 255, 0, 0.5);
+}
+
+[data-exchange='bitget'] .lab-run {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ccff35, #9be600);
+  color: #080a02;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  box-shadow: 0 12px 26px -16px rgba(184, 255, 0, 0.9);
+}
+
+[data-exchange='bitget'] .lab-run:disabled {
+  opacity: 0.6;
+}
+
+[data-exchange='bitget'] .lab-meta {
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--sub);
+}
+
+[data-exchange='bitget'] .lab-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+[data-exchange='bitget'] .lab-stats .intel-stat b em {
+  font-size: 9.5px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+[data-exchange='bitget'] .lab-curve {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+[data-exchange='bitget'] .lab-trades {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-exchange='bitget'] .lab-trade {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1.15fr) 26px minmax(0, 1.35fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 10.5px;
+}
+
+[data-exchange='bitget'] .lab-trade:last-child {
+  border-bottom: 0;
+}
+
+[data-exchange='bitget'] .lab-trade-when {
+  color: var(--sub);
+  font-weight: 700;
+}
+
+[data-exchange='bitget'] .lab-trade-strategy {
+  color: var(--ink-2);
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-exchange='bitget'] .lab-trade-side {
+  border-radius: 5px;
+  text-align: center;
+  font-weight: 900;
+  padding: 1px 0;
+  border: 1px solid var(--intel-hairline);
+}
+
+[data-exchange='bitget'] .lab-trade-side.long {
+  color: var(--up);
+  border-color: rgba(60, 230, 139, 0.32);
+  background: rgba(60, 230, 139, 0.08);
+}
+
+[data-exchange='bitget'] .lab-trade-side.short {
+  color: var(--down);
+  border-color: rgba(255, 77, 106, 0.32);
+  background: rgba(255, 77, 106, 0.08);
+}
+
+[data-exchange='bitget'] .lab-trade-px {
+  color: var(--sub);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-exchange='bitget'] .lab-trade-r {
+  font-weight: 900;
+  text-align: right;
+}
+
+@media (max-width: 380px) {
+  [data-exchange='bitget'] .lab-two {
+    grid-template-columns: 1fr;
+  }
+  [data-exchange='bitget'] .lab-trade {
+    grid-template-columns: 38px minmax(0, 1fr) 24px auto;
+  }
+  [data-exchange='bitget'] .lab-trade-px {
+    display: none;
+  }
+}
+
+/* =========================================================================
+   🪂 고점 숏 탐지기 (v1.1.1) — 딥 블랙 + 네온 라임 + 숏 코랄 배지
+   ========================================================================= */
+
+.peak-radar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.peak-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 16px 16px 14px;
+  background:
+    radial-gradient(130% 150% at 100% -25%, rgba(255, 77, 106, 0.16), transparent 56%),
+    radial-gradient(100% 130% at 0% -10%, rgba(184, 255, 0, 0.11), transparent 58%),
+    linear-gradient(180deg, rgba(21, 23, 21, 0.97), rgba(7, 8, 10, 0.98));
+  border: 1px solid rgba(184, 255, 0, 0.15);
+  box-shadow: var(--shadow);
+}
+
+.peak-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(184, 255, 0, 0.55), rgba(255, 77, 106, 0.75), transparent);
+}
+
+.peak-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.peak-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-2);
+}
+
+.peak-hero h2 {
+  margin: 6px 0 4px;
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.peak-hero p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--sub);
+  word-break: keep-all;
+}
+
+.peak-hero-metric {
+  flex: 0 0 auto;
+  text-align: right;
+}
+
+.peak-hero-metric b {
+  display: block;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: var(--short);
+  text-shadow: 0 0 24px rgba(255, 77, 106, 0.35);
+}
+
+.peak-hero-metric span {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--sub);
+  text-transform: uppercase;
+}
+
+.peak-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.peak-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 10px 9px;
+  border-radius: 13px;
+  border: 1px solid var(--intel-hairline, rgba(255, 255, 255, 0.065));
+  background: rgba(255, 255, 255, 0.028);
+  min-width: 0;
+}
+
+.peak-kpi span {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--sub);
+  letter-spacing: -0.2px;
+}
+
+.peak-kpi b {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--ink);
+  letter-spacing: -0.4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.peak-kpi em {
+  font-style: normal;
+  font-size: 9.5px;
+  color: var(--sub);
+}
+
+.peak-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 12px;
+}
+
+.peak-progress-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.peak-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--short));
+  transition: width 0.25s ease;
+}
+
+.peak-progress-text {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
+.peak-hero-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.peak-hero-foot > span {
+  flex: 1;
+  min-width: 0;
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: var(--sub);
+  word-break: keep-all;
+}
+
+.peak-refresh {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(184, 255, 0, 0.28);
+  background: rgba(184, 255, 0, 0.09);
+  color: var(--accent-2);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.peak-refresh.busy {
+  opacity: 0.6;
+}
+
+.peak-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+  border: 1px solid var(--intel-hairline, rgba(255, 255, 255, 0.065));
+  background: rgba(255, 255, 255, 0.028);
+}
+
+.peak-filters button {
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 7px 2px;
+  border-radius: 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  letter-spacing: -0.3px;
+}
+
+.peak-filters button i {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--sub);
+  margin-left: 2px;
+}
+
+.peak-filters button.on {
+  background: linear-gradient(180deg, rgba(184, 255, 0, 0.22), rgba(184, 255, 0, 0.1));
+  color: var(--accent-2);
+  box-shadow: 0 0 0 1px rgba(184, 255, 0, 0.32) inset;
+}
+
+.peak-filters button.on i {
+  color: var(--accent-2);
+}
+
+.peak-sorts {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.peak-sorts > span {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--sub);
+  margin-right: 2px;
+}
+
+.peak-sorts button {
+  border: 1px solid var(--intel-hairline, rgba(255, 255, 255, 0.065));
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--sub);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 5px 9px;
+  border-radius: 999px;
+}
+
+.peak-sorts button.on {
+  border-color: rgba(255, 77, 106, 0.42);
+  background: rgba(255, 77, 106, 0.13);
+  color: #ff8fa0;
+}
+
+.peak-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--intel-hairline, rgba(255, 255, 255, 0.065));
+  background: var(--intel-glass, var(--card));
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px) saturate(120%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+}
+
+.peak-card.prime {
+  border-color: rgba(255, 77, 106, 0.34);
+  box-shadow:
+    0 0 0 1px rgba(255, 77, 106, 0.1) inset,
+    0 20px 40px -28px rgba(255, 77, 106, 0.55);
+}
+
+.peak-card.late {
+  opacity: 0.86;
+}
+
+.peak-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.peak-rank {
+  flex: 0 0 18px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--sub);
+}
+
+.peak-name {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.peak-name b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14.5px;
+  font-weight: 900;
+  color: var(--ink);
+  letter-spacing: -0.3px;
+}
+
+.peak-sym {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
+.peak-prime-chip {
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #0b0204;
+  background: linear-gradient(180deg, #ff7188, #ff4d6a);
+  border-radius: 999px;
+  padding: 2px 6px;
+  box-shadow: 0 4px 12px -6px rgba(255, 77, 106, 0.9);
+}
+
+.peak-late-chip {
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 900;
+  color: var(--amber);
+  background: var(--amber-soft);
+  border: 1px solid rgba(255, 193, 94, 0.28);
+  border-radius: 999px;
+  padding: 2px 6px;
+}
+
+.peak-name > span {
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--sub);
+  word-break: keep-all;
+}
+
+.peak-name > span i {
+  font-style: normal;
+  font-weight: 800;
+}
+
+.peak-name > span i.up {
+  color: var(--up);
+}
+
+.peak-name > span i.down {
+  color: var(--down);
+}
+
+.peak-score {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 5px 9px;
+  border-radius: 12px;
+  background: var(--short-soft);
+  border: 1px solid rgba(255, 77, 106, 0.24);
+}
+
+.peak-score b {
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.05;
+  color: var(--short);
+}
+
+.peak-score span {
+  font-size: 9px;
+  font-weight: 700;
+  color: #ff8fa0;
+  white-space: nowrap;
+}
+
+.peak-card:not(.prime) .peak-score {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--intel-hairline, rgba(255, 255, 255, 0.065));
+}
+
+.peak-card:not(.prime) .peak-score b {
+  color: var(--ink-2);
+}
+
+.peak-card:not(.prime) .peak-score span {
+  color: var(--sub);
+}
+
+.peak-late {
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  word-break: keep-all;
+}
+
+.peak-why {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--ink-2);
+  letter-spacing: -0.2px;
+  word-break: keep-all;
+}
+
+.peak-reqs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.peak-reqs li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.032);
+  min-width: 0;
+}
+
+.peak-reqs li i {
+  font-style: normal;
+  font-size: 9px;
+  color: var(--sub);
+  flex: 0 0 auto;
+}
+
+.peak-reqs li b {
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.peak-reqs li span {
+  flex: 0 0 auto;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--sub);
+  white-space: nowrap;
+}
+
+.peak-reqs li em {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 900;
+}
+
+.peak-reqs li.r-pass {
+  background: var(--short-soft);
+}
+
+.peak-reqs li.r-pass b,
+.peak-reqs li.r-pass span {
+  color: #ff8fa0;
+}
+
+.peak-reqs li.r-pass em {
+  color: var(--short);
+}
+
+.peak-reqs li.r-partial {
+  background: var(--amber-soft);
+}
+
+.peak-reqs li.r-partial em {
+  color: var(--amber);
+}
+
+.peak-reqs li.r-fail em {
+  color: var(--sub);
+}
+
+.peak-basis {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 2px 10px;
+}
+
+.peak-basis summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 8px 0;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--accent-2);
+}
+
+.peak-basis summary::-webkit-details-marker {
+  display: none;
+}
+
+.peak-basis summary::after {
+  content: '▾';
+  margin-left: 5px;
+  font-size: 9px;
+}
+
+.peak-basis[open] summary::after {
+  content: '▴';
+}
+
+.peak-basis ul {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.peak-basis li {
+  display: grid;
+  grid-template-columns: 12px auto 1fr;
+  gap: 6px;
+  align-items: baseline;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft, rgba(255, 255, 255, 0.06));
+}
+
+.peak-basis li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.peak-basis li i {
+  font-style: normal;
+  font-size: 9px;
+  color: var(--sub);
+}
+
+.peak-basis li b {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.peak-basis li span {
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--sub);
+  word-break: keep-all;
+}
+
+.peak-basis li.r-pass b {
+  color: #ff8fa0;
+}
+
+.peak-basis li.r-partial b {
+  color: var(--amber);
+}
+
+.peak-plan {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.032);
+  border: 1px solid var(--intel-hairline, rgba(255, 255, 255, 0.065));
+}
+
+.peak-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.peak-cell span {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.peak-cell b {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.peak-cell em {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
+.peak-cell.short b {
+  color: var(--short);
+}
+
+.peak-cell.short.deep b {
+  color: #ff8fa0;
+}
+
+.peak-cell.risk b {
+  color: var(--amber);
+}
+
+.peak-detail-line {
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--sub);
+  word-break: keep-all;
+}
+
+.peak-detail-line b {
+  color: var(--ink-2);
+  font-weight: 800;
+}
+
+.peak-warn {
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.peak-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.peak-order {
+  flex: 1;
+  min-width: 118px;
+  border: 1px solid rgba(255, 77, 106, 0.4);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: linear-gradient(180deg, #ff5f79, #e93a58);
+  color: #120306;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  box-shadow: 0 10px 24px -16px rgba(255, 77, 106, 0.9);
+}
+
+.peak-order:disabled {
+  opacity: 0.55;
+}
+
+.peak-order-hint {
+  flex: 1;
+  min-width: 118px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--sub);
+  line-height: 1.3;
+}
+
+.peak-near-panel {
+  border-radius: var(--radius);
+}
+
+.peak-near {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.peak-near li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft, rgba(255, 255, 255, 0.06));
+}
+
+.peak-near li:last-child {
+  border-bottom: 0;
+}
+
+.peak-near-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.peak-near-main b {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.peak-near-main span {
+  font-size: 10px;
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.peak-near-score {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+
+.peak-near-score b {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--short);
+}
+
+.peak-near-score span {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
+@media (max-width: 380px) {
+  .peak-hero h2 {
+    font-size: 19px;
+  }
+  .peak-plan {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .peak-filters button {
+    font-size: 9px;
+  }
+}

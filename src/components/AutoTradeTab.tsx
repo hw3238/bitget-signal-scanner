@@ -24,7 +24,7 @@ import {
 } from '../lib/autotrade';
 import { NumField } from './ui';
 import { EXCHANGES, type Exchange } from '../lib/exchange';
-import { APP_VERSION, APK_DOWNLOAD_URL } from '../lib/update';
+import { APP_VERSION, APK_DOWNLOAD_URL, AUTOTRADE_MIN_APK } from '../lib/update';
 import { accountKindLabel } from '../lib/bitgetUta';
 import { openExternalUrl } from '../lib/native';
 
@@ -67,7 +67,7 @@ const SYMBOL_SCOPE_HINT = {
  * 🤖 비트겟 자동매매 — 키 연결 · 안전장치 · 자동/수동 주문 · 로그.
  * 실제 주문은 앱(안드로이드) 네이티브가 넣고, 이 화면은 명령과 결과만 다룬다.
  */
-export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props) {
+export function AutoTradeTab({ api, signals, exchange }: Props) {
   const {
     config,
     keys,
@@ -195,22 +195,13 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
       {toast && <div className="auto-toast">{toast}</div>}
 
       {exchange !== 'bitget' && (
-        <section className="exchange-only-note" data-auto-bitget-only>
+        <section className="exchange-only-note" data-auto-intel-only>
           <div className="exchange-only-copy">
-            <b>자동매매·원클릭 주문은 Bitget 계좌 전용입니다</b>
+            <b>자동매매·원클릭 주문은 비트겟 계좌 전용입니다</b>
             <p>
               지금은 <b>{EXCHANGES[exchange].koName}</b> 모드 — 시그널 탐지만 동작하고 주문은 나가지 않습니다.
-              24시간 자동매매를 쓰려면 비트겟으로 전환하세요.
             </p>
           </div>
-          <button
-            type="button"
-            className="exchange-only-btn"
-            data-switch-bitget
-            onClick={() => onSwitchExchange('bitget')}
-          >
-            Bitget으로 전환
-          </button>
         </section>
       )}
 
@@ -332,10 +323,10 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
 
       {api.bridgeMissing && (
         <div className="auto-note danger" data-auto-bridge-missing>
-          <b>앱 업데이트가 필요합니다 (v1.6.0+)</b>
+          <b>앱 업데이트가 필요합니다 (v{AUTOTRADE_MIN_APK}+)</b>
           <p>
-            지금 설치된 COTA 앱에는 자동매매 네이티브 기능이 없습니다. 아래 버튼으로 v1.6.0 이상 APK를 설치하면
-            키 연결과 24시간 감시가 동작합니다. (설치 후 기존 설정·기록은 그대로 유지됩니다)
+            지금 설치된 COTA 앱에는 자동매매 네이티브 기능이 없습니다. 아래 버튼으로 v{AUTOTRADE_MIN_APK} 이상 APK를
+            설치하면 키 연결과 24시간 감시가 동작합니다. (설치 후 기존 설정·기록은 그대로 유지됩니다)
           </p>
           <button type="button" className="auto-primary" onClick={() => void openExternalUrl(APK_DOWNLOAD_URL)}>
             ⬇︎ COTA v{APP_VERSION} APK 받기
@@ -347,7 +338,7 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
         <div className="auto-note" data-auto-browser-note>
           <b>지금은 브라우저입니다 — 모의 시뮬레이션 모드</b>
           <p>
-            실제 주문·24시간 감시는 COTA 안드로이드 앱(v1.6.0+)에서만 동작합니다. 브라우저에서는 같은
+            실제 주문·24시간 감시는 COTA 안드로이드 앱(v{AUTOTRADE_MIN_APK}+)에서만 동작합니다. 브라우저에서는 같은
             안전장치 규칙으로 어떤 시그널이 통과/거부되는지 미리 확인할 수 있어요. API 키는 앱 기기
             안에만 저장되고, 웹뷰로 Secret이 내려오지 않습니다.
           </p>
@@ -444,7 +435,7 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
                 type="text"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                placeholder="예: bg_9f3k…"
+                placeholder="예: 1a2b3c4d-…"
                 autoComplete="off"
                 spellCheck={false}
                 data-auto-input="key"
@@ -494,7 +485,7 @@ export function AutoTradeTab({ api, signals, exchange, onSwitchExchange }: Props
         <div className="auto-guide">
           <b>3줄 발급 가이드</b>
           <ol>
-            <li>비트겟 앱 → 프로필 → API 관리 → 새 API 키 만들기</li>
+            <li>비트겟 앱 → 우측 상단 프로필 → API 관리 → 새 API 키 만들기</li>
             <li>
               권한은 <b>선물 거래(읽기/거래)</b>만, <b>출금 권한은 반드시 OFF</b>, IP는 가능하면 내 IP만
             </li>

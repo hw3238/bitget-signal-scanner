@@ -17,7 +17,7 @@ export const CANDLE_TTL_MS: Record<TF, number> = { '1H': 90_000, '4H': 180_000 }
 const SNAPSHOT_KEY = 'cota.scan.snapshot.v2';
 const SNAPSHOT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
-type Ex = Exchange | 'bitget';
+type Ex = Exchange;
 
 interface CandleEntry {
   at: number;

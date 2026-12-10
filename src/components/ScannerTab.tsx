@@ -21,6 +21,8 @@ import {
   type ScannerRow,
 } from '../lib/scannerView';
 import { SignalCard } from './SignalCard';
+import { useSignalBias } from '../hooks/useMarketIntel';
+import { MarketStrip } from './MarketStrip';
 import { CloseIcon, RefreshIcon, SearchIcon, StarIcon } from './Icons';
 
 interface Props {
@@ -218,6 +220,12 @@ export function ScannerTab({
   const armedCount = armedDisplays.length;
 
   const shown = filtered.slice(0, visible);
+  /** ⚖️ 화면에 뜬 카드 앞 4개의 비트겟 롱숏 편향 — 카드마다 배지로 붙는다(요청은 4종목까지만) */
+  const biasSymbols = useMemo(
+    () => shown.filter((r) => r.signal.state === 'open').map((r) => r.signal.symbol),
+    [shown],
+  );
+  const biasMap = useSignalBias(biasSymbols, 4, state.tickers, exchange === 'bitget');
   const remaining = filtered.length - shown.length;
   const activeQuick = QUICK_FILTERS.find((q) => q.query.toLowerCase() === query.trim().toLowerCase());
 
@@ -248,6 +256,7 @@ export function ScannerTab({
 
   return (
     <div className="tab scanner-tab">
+      <MarketStrip state={state} onPick={(base) => setQuery(base)} />
       {banner}
       <section className="summary-card">
         <div className="summary-top">
@@ -256,7 +265,7 @@ export function ScannerTab({
               진행 중 시그널 <span className="dot-live" /> <b>{openSignals.length}</b>
             </div>
             <div className="summary-sub">
-              {EXCHANGES[exchange].marketLine} · {marketCount}개 마켓 · {qualified}개 마켓 시그널
+              {EXCHANGES[exchange].marketLine} · {marketCount}개 마켓 · {qualified}개 마켓 신호
             </div>
           </div>
           <div className="scan-actions">
@@ -501,6 +510,7 @@ export function ScannerTab({
             quickOrderMode={quickOrderMode}
             quickOrderBusy={!!quickOrderSymbol && quickOrderSymbol === row.signal.symbol}
             badges={signalBadges?.(row.signal)}
+            bias={biasMap.get(row.signal.symbol) ?? null}
           />
         ))}
 

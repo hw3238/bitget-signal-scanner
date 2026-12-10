@@ -263,6 +263,7 @@ export function modeSwitchTarget(code: string | null | undefined): BitgetAccount
 }
 
 export function accountKindLabel(kind: string | null | undefined): string {
+  if (kind === 'bitget') return '비트겟 계정';
   if (kind === 'uta') return '통합계정(UTA)';
   if (kind === 'classic') return '클래식 계정';
   return '확인 중';

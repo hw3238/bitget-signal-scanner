@@ -9,18 +9,11 @@ import { AccountCard } from './AccountCard';
 import { AdminDashboard } from './AdminDashboard';
 import type { AccountAuthApi } from '../hooks/useAccountAuth';
 import { SurgeExplorer } from './SurgeExplorer';
-import { ProprTab } from './ProprTab';
-import type { ProprState } from '../hooks/usePropr';
-import type { TF } from '../engine/types';
+import { PeakShortRadar } from './PeakShortRadar';
 import { statusBadge } from '../lib/autotrade';
-import { EXCHANGES, type Exchange } from '../lib/exchange';
+import type { Exchange } from '../lib/exchange';
 import { EngineTab } from './EngineTab';
-import { KimchiRadar } from './KimchiRadar';
-import { KeyMatchRadar } from './KeyMatchRadar';
-import { Doppelganger } from './Doppelganger';
 import { PositionSurvival } from './PositionSurvival';
-import { SizingCalc } from './SizingCalc';
-import { FeeCalc } from './FeeCalc';
 import { TradeDnaTab } from './TradeDnaTab';
 import { LiquidationMagnet } from './LiquidationMagnet';
 import { SectorRadar } from './SectorRadar';
@@ -30,23 +23,32 @@ import { AlertsTab } from './AlertsTab';
 import type { useAlertCenter } from '../lib/alertBridge';
 import type { HistoryRecord, MyTrade } from '../lib/storage';
 import { AltScannerTab, type AltScannerBundle } from './AltScannerTab';
+import { LongShortRadar } from './LongShortRadar';
+import { FundingRadar } from './FundingRadar';
+import { OrderbookWall } from './OrderbookWall';
+import { SpikeRadar } from './SpikeRadar';
+import { PositionTower } from './PositionTower';
+import { MarketHeatmap } from './MarketHeatmap';
+import { BacktestLab } from './BacktestLab';
 
 export type MenuView =
   | 'alerts'
+  | 'bias'
+  | 'funding'
+  | 'walls'
   | 'auto'
   | 'alt'
-  | 'propr'
+  | 'spike'
+  | 'positions'
+  | 'heatmap'
+  | 'backtestLab'
   | 'surge'
+  | 'peakShort'
   | 'whale'
   | 'news'
   | 'magnet'
   | 'sector'
-  | 'kimchi'
-  | 'lag'
-  | 'doppel'
   | 'survival'
-  | 'sizing'
-  | 'fee'
   | 'dna'
   | 'engine'
   /** 관리자 전용 — role === 'admin' 일 때만 메뉴에 나타난다 */
@@ -105,6 +107,33 @@ const GROUPS: Array<{ key: Exclude<CategoryKey, 'all'>; title: string; items: Me
     title: '실전 레이더',
     items: [
       {
+        key: 'bias',
+        emoji: '⚖️',
+        title: '롱숏 심리 레이더',
+        desc: '개미·고래 롱숏 비율과 테이커 방향·OI 변화',
+        tag: '비트겟 전용',
+        hot: true,
+        keywords: '롱숏 비율 심리 고래 테이커 OI 포지션',
+      },
+      {
+        key: 'funding',
+        emoji: '💸',
+        title: '펀딩비 차익 레이더',
+        desc: '8시간·APR 랭킹, 다음 정산 카운트다운, 극단 경보',
+        tag: '비트겟 전용',
+        hot: true,
+        keywords: '펀딩비 차익 APR 정산 극단 펀딩 캐리',
+      },
+      {
+        key: 'walls',
+        emoji: '🧱',
+        title: '오더북 벽',
+        desc: '실시간 호가 뎁스 · 매수/매도 벽 · 불균형',
+        tag: '비트겟 전용',
+        hot: true,
+        keywords: '오더북 호가 벽 뎁스 불균형 매수벽 매도벽',
+      },
+      {
         key: 'whale',
         emoji: '🐋',
         title: '고래 체결 테이프',
@@ -121,6 +150,24 @@ const GROUPS: Array<{ key: Exclude<CategoryKey, 'all'>; title: string; items: Me
         tag: '바닥 반전 · 100점',
         hot: true,
         keywords: '바닥 반전 급등 매집 다이버전스 스윕',
+      },
+      {
+        key: 'peakShort',
+        emoji: '🪂',
+        title: '고점 숏 탐지기',
+        desc: '급등 고점 꺾임 6요건으로 숏 타점·TP·손절 자동 계산',
+        tag: '고점 숏 · 100점',
+        hot: true,
+        keywords: '고점 숏 숏치기 급등 꺾임 슈팅스타 다이버전스 펀딩 과열',
+      },
+      {
+        key: 'spike',
+        emoji: '⚡',
+        title: 'OI·거래량 스파이크',
+        desc: '5·15분 급변 + 거래량 배수 + OI 변화 점수',
+        tag: '실시간 감지',
+        hot: true,
+        keywords: '스파이크 급등 급락 거래량 OI 미결제약정 변동',
       },
       {
         key: 'magnet',
@@ -141,29 +188,13 @@ const GROUPS: Array<{ key: Exclude<CategoryKey, 'all'>; title: string; items: Me
         keywords: '섹터 테마 순환매',
       },
       {
-        key: 'lag',
-        emoji: '🎯',
-        title: '키맞추기 레이더',
-        desc: '비트는 갔는데 안 따라온 후발주 찾기',
-        tag: '상관 · 괴리',
-        keywords: '상관 괴리 후발주 키맞추기',
-      },
-      {
-        key: 'kimchi',
-        emoji: '🥬',
-        title: '김프 & 송금 레이더',
-        desc: '국내·해외 시세 차이와 유리한 송금 코인',
-        tag: '업비트 ↔ 비트겟',
-        keywords: '김치프리미엄 김프 송금',
-      },
-      {
-        key: 'propr',
-        emoji: '🏆',
-        title: 'Propr 5K 터보 시그널',
-        desc: '프랍 5K 규정에 맞춘 레버리지·주문 가이드',
-        tag: '프랍 · 5K',
+        key: 'heatmap',
+        emoji: '🗺️',
+        title: '전 종목 마켓 히트맵',
+        desc: '전 종목 24h 거래대금 타일 · 섹터 필터',
+        tag: '전 종목',
         hot: true,
-        keywords: '프랍 propr 5k 터보',
+        keywords: '히트맵 트리맵 섹터 마켓맵 지도',
       },
     ],
   },
@@ -172,28 +203,21 @@ const GROUPS: Array<{ key: Exclude<CategoryKey, 'all'>; title: string; items: Me
     title: '리스크 · 계산기',
     items: [
       {
+        key: 'positions',
+        emoji: '📊',
+        title: '실시간 포지션 관제탑',
+        desc: '미실현 손익·청산 거리 · 원탭 반익절/본절/청산',
+        tag: '원탭 주문',
+        hot: true,
+        keywords: '포지션 관제 반익절 본절 손절 청산 보유',
+      },
+      {
         key: 'survival',
         emoji: '🩺',
         title: '포지션 생존 성적표',
         desc: '청산가·물타기·펀딩비를 S~F 등급으로 진단',
         tag: '청산 시뮬',
         keywords: '청산가 물타기 생존',
-      },
-      {
-        key: 'sizing',
-        emoji: '📐',
-        title: '포지션 사이징',
-        desc: '손실률 먼저 정하고 수량·배율·손익비 계산',
-        tag: 'R:R',
-        keywords: '사이징 수량 계산',
-      },
-      {
-        key: 'fee',
-        emoji: '🧾',
-        title: '수수료 & 페이백',
-        desc: '매매 습관대로 한 달·1년 수수료 확인',
-        tag: '비용',
-        keywords: '수수료 페이백 계산',
       },
     ],
   },
@@ -211,20 +235,21 @@ const GROUPS: Array<{ key: Exclude<CategoryKey, 'all'>; title: string; items: Me
         keywords: '매매 dna 습관 뇌동매매',
       },
       {
-        key: 'doppel',
-        emoji: '🔮',
-        title: '차트 도플갱어',
-        desc: '지금 차트와 닮은 과거 구간 TOP 3',
-        tag: '패턴 매칭',
-        keywords: '도플갱어 패턴 과거',
-      },
-      {
         key: 'engine',
         emoji: '⚙️',
         title: '전략 엔진',
         desc: '전략별 승률·손익비와 시그널 성과 확인',
         tag: '백테스트',
         keywords: '전략 엔진 백테스트 승률',
+      },
+      {
+        key: 'backtestLab',
+        emoji: '🧪',
+        title: '나만의 백테스트 랩',
+        desc: '500봉 · 손절폭·목표 R로 기법 즉시 검증',
+        tag: '500봉 시뮬',
+        hot: true,
+        keywords: '백테스트 시뮬 기대값 MDD 수익곡선 랩',
       },
     ],
   },
@@ -252,12 +277,8 @@ interface Props {
   signals: Signal[];
   /** 🔐 계정 — 로그인 카드·관리자 메뉴 */
   auth: AccountAuthApi;
-  /** 🏆 Propr 5K 터보 전용 탐지 — 메인 스캐너·자동매매와 완전히 분리된 상태 */
-  propr: {
-    state: ProprState;
-    scan: (opts?: { force?: boolean; all?: boolean; tf?: TF }) => void;
-    setTf: (tf: TF) => void;
-  };
+  /** 스파이크 행의 '스캐너' 버튼 — 앱이 탭을 바꾼다 */
+  onOpenScanner?: () => void;
   /** 🧠 내 매매 DNA — 매매일지(시그널 이력 + 내 진입)와 실계좌 체결 */
   history: HistoryRecord[];
   myTrades: MyTrade[];
@@ -269,24 +290,52 @@ interface Props {
 
 const TITLES: Record<MenuView, string> = {
   alerts: '맞춤 알림 · 경제지표',
+  bias: '롱숏 심리 레이더',
+  funding: '펀딩비 차익 레이더',
+  walls: '오더북 벽 · 호가 불균형',
   auto: '비트겟 자동매매',
   alt: '알트코인 시그널',
-  propr: 'Propr 5K 터보 시그널',
+  spike: 'OI · 거래량 급변동 스파이크',
+  positions: '실시간 포지션 관제탑',
+  heatmap: '전 종목 마켓 히트맵',
+  backtestLab: '나만의 전략 백테스트 랩',
   surge: '급등 탐색기',
+  peakShort: '고점 숏 탐지기',
   whale: '고래 체결 테이프',
   news: '실시간 코인 뉴스',
   magnet: '청산 자석 레이더',
   sector: '섹터 자금 순환',
-  kimchi: '김프 & 송금 레이더',
-  lag: '키맞추기 레이더',
-  doppel: '차트 도플갱어',
   survival: '포지션 생존 성적표',
-  sizing: '포지션 사이징',
-  fee: '수수료 & 페이백',
   dna: '내 매매 DNA',
   engine: '전략 엔진',
   admin: '관리자 대시보드',
 };
+
+/**
+ * 비트겟 전용 도구 안내 — 바이낸스 마켓에서는 롱숏·펀딩·오더북·OI 통계가 없다.
+ *  · 없는 값을 0 이나 추정으로 채우지 않고, 한 번의 전환으로 진짜 데이터를 보게 한다.
+ */
+function BitgetOnly({ title, onSwitch }: { title: string; onSwitch: () => void }) {
+  return (
+    <div className="intel-page" data-bitget-only>
+      <section className="intel-hero">
+        <div className="intel-hero-top">
+          <div>
+            <span className="intel-eyebrow">BITGET ONLY</span>
+            <h2>{title}</h2>
+            <p>
+              이 도구는 비트겟 USDT-M 실데이터(롱숏 비율·펀딩·오더북·미결제약정)로 동작합니다. 바이낸스 마켓에는 같은
+              통계가 없어 빈손으로 두지 않고 전환을 안내합니다.
+            </p>
+          </div>
+        </div>
+        <button type="button" className="intel-refresh" onClick={onSwitch} data-bitget-switch>
+          비트겟으로 전환
+        </button>
+      </section>
+    </div>
+  );
+}
 
 export function MenuTab({
   exchange,
@@ -302,7 +351,7 @@ export function MenuTab({
   autoTrade,
   signals,
   auth,
-  propr,
+  onOpenScanner,
   history,
   myTrades,
   alerts,
@@ -310,13 +359,13 @@ export function MenuTab({
 }: Props) {
   const [category, setCategory] = useState<CategoryKey>('all');
   const [query, setQuery] = useState('');
+  /** 스파이크·히트맵에서 '오더북 벽'을 누를 때 그 종목으로 바로 연다. */
+  const [wallSymbol, setWallSymbol] = useState<string | null>(null);
+  const openWalls = (symbol: string) => {
+    setWallSymbol(symbol);
+    onViewChange('walls');
+  };
 
-  /** 메뉴 배지 — 이번 세션 탐지가 있으면 그 값, 없으면 지난 탐 요약(재진입 직후) */
-  const proprOpen = propr.state.hits.length
-    ? propr.state.hits.filter((h) => h.signal.state === 'open').length
-    : (propr.state.lastRun?.openCount ?? 0);
-  /** 아직 한 번도 탐지하지 않았으면 배지를 달지 않는다(0건을 실적으로 오해하지 않게) */
-  const proprBadge = propr.state.at || propr.state.lastRun || proprOpen > 0 ? `${proprOpen}건 진행` : '';
   /** 알림 센터 배지 — 감시 중인 조건 수 */
   const alertBadge = alerts.active.length > 0 ? `${alerts.active.length}건 감시` : '';
 
@@ -335,6 +384,8 @@ export function MenuTab({
   }, [category, q]);
   const shownCount = visibleGroups.reduce((sum, g) => sum + g.items.length, 0);
   const filtering = category !== 'all' || q.length > 0;
+  /** 비트겟 전용 도구 — 바이낸스 마켓에는 롱숏·펀딩·오더북·OI 통계가 없어 가짜 값 대신 전환 안내를 보여 준다. */
+  const bitgetOnly = exchange !== 'bitget';
 
   if (view) {
     return (
@@ -343,9 +394,27 @@ export function MenuTab({
           <button className="menu-back" onClick={() => onViewChange(null)} aria-label="메뉴로 돌아가기">
             ← 메뉴
           </button>
-          <b>{view === 'auto' && exchange !== 'bitget' ? '자동매매 · 비트겟 전용' : TITLES[view]}</b>
+          <b>{TITLES[view]}</b>
         </div>
         {view === 'alerts' && <AlertsTab exchange={exchange} state={state} center={alerts} />}
+        {view === 'bias' &&
+          (bitgetOnly ? (
+            <BitgetOnly title={TITLES.bias} onSwitch={() => onExchangeChange('bitget')} />
+          ) : (
+            <LongShortRadar state={state} />
+          ))}
+        {view === 'funding' &&
+          (bitgetOnly ? (
+            <BitgetOnly title={TITLES.funding} onSwitch={() => onExchangeChange('bitget')} />
+          ) : (
+            <FundingRadar state={state} />
+          ))}
+        {view === 'walls' &&
+          (bitgetOnly ? (
+            <BitgetOnly title={TITLES.walls} onSwitch={() => onExchangeChange('bitget')} />
+          ) : (
+            <OrderbookWall state={state} initialSymbol={wallSymbol ?? undefined} />
+          ))}
         {view === 'auto' && (
           <AutoTradeTab
             api={autoTrade}
@@ -354,21 +423,51 @@ export function MenuTab({
             onSwitchExchange={onExchangeChange}
           />
         )}
-        {view === 'propr' && <ProprTab state={propr.state} scan={propr.scan} setTf={propr.setTf} />}
+        {view === 'spike' && bitgetOnly && (
+          <BitgetOnly title={TITLES.spike} onSwitch={() => onExchangeChange('bitget')} />
+        )}
+        {view === 'spike' && !bitgetOnly && (
+          <SpikeRadar state={state} onOpenWalls={openWalls} onOpenScanner={onOpenScanner} />
+        )}
+        {view === 'positions' &&
+          (bitgetOnly ? (
+            <BitgetOnly title={TITLES.positions} onSwitch={() => onExchangeChange('bitget')} />
+          ) : (
+            <PositionTower state={state} onConnectAccount={() => onViewChange('auto')} />
+          ))}
+        {view === 'heatmap' &&
+          (bitgetOnly ? (
+            <BitgetOnly title={TITLES.heatmap} onSwitch={() => onExchangeChange('bitget')} />
+          ) : (
+            <MarketHeatmap state={state} onOpenWalls={openWalls} />
+          ))}
+        {view === 'backtestLab' &&
+          (bitgetOnly ? (
+            <BitgetOnly title={TITLES.backtestLab} onSwitch={() => onExchangeChange('bitget')} />
+          ) : (
+            <BacktestLab state={state} />
+          ))}
         {view === 'surge' && (
           <SurgeExplorer exchange={exchange} state={state} account={account} autoTrade={autoTrade} />
+        )}
+        {view === 'peakShort' && bitgetOnly && (
+          <BitgetOnly title={TITLES.peakShort} onSwitch={() => onExchangeChange('bitget')} />
+        )}
+        {view === 'peakShort' && !bitgetOnly && (
+          <PeakShortRadar
+            exchange={exchange}
+            state={state}
+            account={account}
+            autoTrade={autoTrade}
+            onOpenWalls={openWalls}
+          />
         )}
         {view === 'whale' && <WhaleTapeTab exchange={exchange} state={state} />}
         {view === 'news' && <NewsTab />}
         {view === 'magnet' && <LiquidationMagnet exchange={exchange} state={state} />}
         {view === 'sector' && <SectorRadar exchange={exchange} state={state} onRescan={onRescan} />}
         {view === 'dna' && <TradeDnaTab history={history} myTrades={myTrades} autoTrade={autoTrade} />}
-        {view === 'kimchi' && <KimchiRadar state={state} exchange={exchange} />}
-        {view === 'lag' && <KeyMatchRadar exchange={exchange} state={state} />}
-        {view === 'doppel' && <Doppelganger exchange={exchange} state={state} />}
         {view === 'survival' && <PositionSurvival state={state} account={account} />}
-        {view === 'sizing' && <SizingCalc state={state} account={account} />}
-        {view === 'fee' && <FeeCalc account={account} />}
         {view === 'alt' && <AltScannerTab {...altScanner} />}
         {view === 'engine' && (
           <EngineTab state={state} swapLog={swapLog} leverage={leverage} onRescan={onRescan} onClearLog={onClearLog} />
@@ -393,14 +492,14 @@ export function MenuTab({
           </div>
         </div>
 
-        {/* 카테고리 칩 + 검색 — 16개 도구를 스크롤 없이 찾는다 */}
+        {/* 카테고리 칩 + 검색 — 도구를 스크롤 없이 찾는다 */}
         <div className="menu-finder" data-menu-finder>
           <div className="menu-search">
             <span aria-hidden>🔎</span>
             <input
               type="search"
               value={query}
-              placeholder="도구 검색 — 예: 알림, 청산, 김프"
+              placeholder="도구 검색 — 예: 알림, 청산, OI"
               aria-label="메뉴 도구 검색"
               data-menu-search
               onChange={(e) => setQuery(e.target.value)}
@@ -425,7 +524,7 @@ export function MenuTab({
                 {c.label}
                 <i>
                   {c.key === 'all'
-                    ? GROUPS.reduce((n, g) => n + g.items.length, 0)
+                    ? MENU_TOOL_COUNT
                     : (GROUPS.find((g) => g.key === c.key)?.items.length ?? 0)}
                 </i>
               </button>
@@ -500,9 +599,7 @@ export function MenuTab({
             비트겟 자동매매 <i className="menu-hot">NEW</i>
           </b>
           <span>
-            {exchange === 'bitget'
-              ? '시그널을 24시간 감시해 TP/SL 포함 자동 주문'
-              : `${EXCHANGES[exchange].koName} 모드 — 자동매매는 비트겟 전용`}
+            시그널을 24시간 감시해 TP/SL 포함 자동 주문
           </span>
           <em className={`menu-auto-badge ${autoTrade.config.enabled ? (autoTrade.tradeMode.mode === 'live' ? 'live' : 'demo') : 'off'}`} data-auto-menu-badge>
             {/* 라벨은 저장된 키의 계좌(tradeMode)와 서비스 가동 여부를 함께 따른다 — 실거래 키를 모의로 착각하지 않게. */}
@@ -517,17 +614,20 @@ export function MenuTab({
           <h3 className="menu-group-title">{g.title}</h3>
           <div className="menu-list">
             {g.items.map((item) => (
-              <button key={item.key} className="menu-row" onClick={() => onViewChange(item.key)} data-menu={item.key}>
+              <button
+                key={item.key}
+                className="menu-row"
+                onClick={() => {
+                  if (item.key === 'walls') setWallSymbol(null);
+                  onViewChange(item.key);
+                }}
+                data-menu={item.key}
+              >
                 <span className="menu-emoji">{item.emoji}</span>
                 <span className="menu-copy">
                   <b>
                     {item.title}
                     {item.hot && <i className="menu-hot">NEW</i>}
-                    {item.key === 'propr' && proprBadge && (
-                      <span className="menu-badge-count" data-propr-menu-badge>
-                        {proprBadge}
-                      </span>
-                    )}
                     {item.key === 'alerts' && alertBadge && (
                       <span className="menu-badge-count" data-alert-menu-badge>
                         {alertBadge}
