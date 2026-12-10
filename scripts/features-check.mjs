@@ -1,7 +1,7 @@
 /**
  * COTA 확장 기능 E2E 검증 — **v1.7.0 스펙**
  *
- *   · 5탭 · 시황(공포·탐욕·펀딩·OI) · 메뉴 **19개 도구** · 새 인텔리전스 8종
+ *   · 412×915 실브라우저 — 5탭 · 시황(공포·탐욕·펀딩·OI) · 메뉴 **19개 도구** · 새 인텔리전스 8종
  *     (롱숏 심리 · 펀딩비 차익 · 오더북 벽 · OI 스파이크 · 히트맵 · 백테스트 랩 · 포지션 관제탑 · 고점 숏)
  *   · 가짜 값 금지 — 비트겟 v2 공개 API 실데이터만 (NaN·undefined·0건 표시 없음)
  *   · 화면 전환 스크롤 규칙 · 가로 오버플로 0 · 주식(RWA) 누출 0
@@ -104,7 +104,7 @@ const run = async () => {
   const failedRequests = [];
 
   const mobile = await browser.newContext({
-    viewport: { width: 390, height: 844 },
+    viewport: { width: 412, height: 915 },
     deviceScaleFactor: 2,
     isMobile: true,
     hasTouch: true,
@@ -209,7 +209,7 @@ const run = async () => {
     hub.groups.join(' / '),
   );
   check('메뉴 허브: 카테고리 칩 5개(전체=19)', hub.chips.length === 5 && /19/.test(hub.chips[0] ?? ''), hub.chips.join(' | '));
-  check('메뉴 허브: 390px 오버플로 0건', !hub.overflow, hub.title);
+  check('메뉴 허브: 412px 오버플로 0건', !hub.overflow, hub.title);
   // 도구 검색 — '청산' 이 청산 자석만 남기는가
   const searchHits = await page.evaluate(async () => {
     const input = document.querySelector('[data-menu-search]');
@@ -258,7 +258,7 @@ const run = async () => {
   check('시황: 공포·탐욕 실데이터', /[0-9]/.test(market.fear ?? ''), market.fear);
   check('시황: 스퀴즈(펀딩) 표 렌더', market.squeeze > 0, `${market.squeeze}행`);
   check('시황: OI 변동률 안내', /OI/.test(market.text), market.text.includes('OI') ? 'OI 문구 있음' : '');
-  check('시황: 390px 오버플로 0건', !market.overflow, '');
+  check('시황: 412px 오버플로 0건', !market.overflow, '');
   await top('26-market');
 
   /* ---------- 5) 메뉴 도구 전수 ---------- */

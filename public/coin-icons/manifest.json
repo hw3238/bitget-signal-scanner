@@ -1,9 +1,9 @@
 {
- "generatedAt": "2026-12-10T09:41:35.458Z",
- "count": 258,
+ "generatedAt": "2026-12-10T09:48:48.442Z",
+ "count": 259,
  "sources": {
-  "okx": 17,
-  "binance": 2,
+  "okx": 0,
+  "binance": 1,
   "coincap": 0
  },
  "icons": {
@@ -25,6 +25,7 @@
   "ALLO": "ALLO.png",
   "ANIME": "ANIME.png",
   "APE": "APE.png",
+  "API3": "API3.png",
   "APR": "APR.png",
   "APT": "APT.png",
   "AR": "AR.png",
