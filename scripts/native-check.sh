@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 네이티브 순수 계산(진입 구간·반익절·수량 단위·조기 청산·본절 보호·대기 TP/SL 병합) 단위 검증 — v1.7.0
+# 네이티브 순수 계산(진입 구간·반익절·수량 단위·조기 청산·본절 보호·대기 TP/SL 병합·통합계정 TP/SL) 단위 검증 — v1.7.1
 #   Android SDK 없이 JDK 만으로 컴파일·실행한다(javac/java).
 #   실행: npm run check:native
 set -euo pipefail
@@ -31,12 +31,14 @@ mkdir -p "$OUT"
   "$SRC/LightSignal.java" \
   "$SRC/BreakevenRule.java" \
   "$SRC/PositionOrders.java" \
+  "$SRC/UtaTpsl.java" \
   "$ROOT/scripts/native/PartialTpRuleTest.java" \
   "$ROOT/scripts/native/EntryZoneRuleTest.java" \
   "$ROOT/scripts/native/EarlyStopRuleTest.java" \
   "$ROOT/scripts/native/LightSignalTest.java" \
   "$ROOT/scripts/native/BreakevenRuleTest.java" \
-  "$ROOT/scripts/native/PositionOrdersTest.java"
+  "$ROOT/scripts/native/PositionOrdersTest.java" \
+  "$ROOT/scripts/native/UtaTpslTest.java"
 
 "$JAVA_BIN/java" -Dfile.encoding=UTF-8 -cp "$OUT" com.hw3238.bitgetscanner.PartialTpRuleTest
 "$JAVA_BIN/java" -Dfile.encoding=UTF-8 -cp "$OUT" com.hw3238.bitgetscanner.EntryZoneRuleTest
@@ -44,3 +46,4 @@ mkdir -p "$OUT"
 "$JAVA_BIN/java" -Dfile.encoding=UTF-8 -cp "$OUT" com.hw3238.bitgetscanner.LightSignalTest
 "$JAVA_BIN/java" -Dfile.encoding=UTF-8 -cp "$OUT" com.hw3238.bitgetscanner.BreakevenRuleTest
 "$JAVA_BIN/java" -Dfile.encoding=UTF-8 -cp "$OUT" com.hw3238.bitgetscanner.PositionOrdersTest
+"$JAVA_BIN/java" -Dfile.encoding=UTF-8 -cp "$OUT" com.hw3238.bitgetscanner.UtaTpslTest

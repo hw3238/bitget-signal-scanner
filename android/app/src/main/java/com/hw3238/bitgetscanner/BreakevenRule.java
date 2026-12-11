@@ -20,6 +20,9 @@ import java.util.Locale;
  */
 public final class BreakevenRule {
 
+    /** 본절 SL 이동 재시도 최대 횟수 — 일시 오류·정산 지연은 넘기되 무한 반복은 하지 않는다(v1.7.1) */
+    public static final int MAX_ATTEMPTS = 4;
+
     private BreakevenRule() {}
 
     /** 손절성 계획 주문 타입인가 — 포지션 손절(pos_loss) 또는 수량 손절(loss_plan) */
@@ -85,6 +88,22 @@ public final class BreakevenRule {
         if (!(entry > 0)) return false;
         if (!(currentStop > 0)) return true;
         return longSide ? currentStop < entry - 1e-12 : currentStop > entry + 1e-12;
+    }
+
+    /**
+     * 본절 SL 이동을 다음 주기에 다시 시도하는가 (v1.7.1).
+     *  · 반익절 직후 일시적 API·정산 지연으로 한 번 실패할 수 있다. 성공할 때까지가 아니라
+     *    `MAX_ATTEMPTS` 회까지만 — 계속되는 실패는 계좌·종목 문제이므로 사용자에게 알린다.
+     *  · 포지션이 이미 청산됐으면(positionAlive=false) 시도하지 않는다.
+     */
+    public static boolean shouldRetry(int attempts, boolean positionAlive) {
+        return positionAlive && attempts < MAX_ATTEMPTS;
+    }
+
+    /** 재시도 로그 문구 — `🛡 본절 스탑로스 2/4회 재시도` */
+    public static String retryText(int attempt) {
+        int n = Math.max(1, Math.min(MAX_ATTEMPTS, attempt));
+        return "🛡 본절 스탑로스 " + n + "/" + MAX_ATTEMPTS + "회 재시도";
     }
 
     /** 로그 문구 — `🛡 본절 스탑로스 설정 @ 0.25` */

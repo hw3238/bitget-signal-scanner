@@ -9,7 +9,34 @@
 | --- | --- |
 | 웹 (GitHub Pages) | <https://hw3238.github.io/bitget-signal-scanner/> |
 | APK 다운로드 | <https://github.com/hw3238/bitget-signal-scanner/releases/latest/download/bitget-crt-scanner.apk> |
-| 현재 버전 | **v1.7.0** (versionCode 23 · OKX 터미널 UI 이식 · 메뉴 **19도구**) |
+| 현재 버전 | **v1.7.1** (versionCode 24 · 통합계정 반익절 본절 SL 복구) |
+
+## 🆕 v1.7.1 — 🛡 통합계정(UTA) 반익절 뒤 본절 스탑로스 복구
+
+사용자 보고(`"자동매매 반익절 후 스탑로스가 본절로 이동되지 않는데 확인해봐"`)로 원인을 찾아 고쳤습니다.
+
+- **원인** — 계정이 통합계정(UTA·v3)인데 본절 SL 이동 경로가 v2 전용이었습니다
+  (`/api/v2/mix/order/orders-plan-pending` · `modify-tpsl-order` · `place-tpsl-order`).
+  그래서 ① 기존 손절 조회가 `40085` 로 실패해 빈 목록 → "걸린 손절 없음"으로 판단 ② 등록도 `40085` 로 실패.
+  로그에 `본절 스탑로스 재설정 실패`만 남고, 다음 주기에는 반익절 완료 표시(`partial_tp_done`) 때문에
+  다시는 시도하지 않았습니다(반익절은 이미 체결된 상태라 손절은 옛 가격에 그대로).
+- **수정 ①** `BitgetApi.pendingTpslOrders` — 통합계정이면
+  `/api/v3/trade/unfilled-strategy-orders?category=USDT-FUTURES&type=tpsl` 로 읽어,
+  한 행에 같이 오는 `stopLoss`/`takeProfit` 을 COTA 정규 `pos_loss`/`pos_profit` 행으로 쪼갭니다
+  (`UtaTpsl.plans` — 순수 계산·javac 검증). 클래식은 기존 v2 그대로, 40084/40085 를 만나면 모드를 뒤집어 한 번 더.
+  · 조회에 symbol 필터가 없어 전체를 받아 거르고, 같은 주기의 여러 종목 조회를 2초 캐시로 합칩니다.
+- **수정 ②** `BitgetApi.moveStopToBreakeven` — 통합계정은 `modify-strategy-order`(손절 트리거만 수정) →
+  실패하면 `place-strategy-order`(`type=tpsl`·`tpslMode=full`·`slTriggerBy=mark`·`slOrderType=market`,
+  헤지=`posSide`, 단방향=`reduceOnly=yes`)로 본절 SL 을 **먼저** 걸고 옛 주문을 `cancel-strategy-order` 로 취소합니다.
+  취소도 계정 종류별로 분기하고, 등록은 `clientOid` 멱등 키(`UtaTpsl.clientOid`)로 중복(25212)을 흡수합니다.
+- **수정 ③** 재시도 — 반익절 직후에는 거래소 정산·API 가 잠깐 흔들릴 수 있어, 실패를 "포기"로 두지 않고
+  `AutoTradeStore.breakeven_pending`(시도 횟수)에 남겨 **다음 주기부터 최대 4회**(`BreakevenRule.shouldRetry`) 다시 시도합니다.
+  포지션이 닫히면 대기만 정리하고, 이미 본절 이상이면 `already` 로 끝납니다(수익 보호를 되돌리지 않음).
+- **부수 효과** — 포지션 관제탑의 대기 SL/TP 표시도 통합계정에서 v3 트리거로 채워집니다.
+- **검증** — `check:native` 170건(`UtaTpsl` 30건 · 본절 재시도 7건 추가) · `check:autotrade` 390건 · `check:intel` 131건 ·
+  `npm run build` · `features-check`(412×915 실브라우저). APK `versionCode 24` · `versionName 1.7.1`
+  (v1.7.0 과 같은 debug 서명 키 → 덮어쓰기 설치 가능).
+- **미검증** — 실계좌 API 키가 없어 **통합계정 실주문 체결은 확인하지 못했습니다**(비트겟 v3 문서·단위 검증 기준).
 
 ## 🆕 v1.7.0 — 🖥 OKX 터미널 UI·19도구를 비트겟 v2 실데이터로 이식
 

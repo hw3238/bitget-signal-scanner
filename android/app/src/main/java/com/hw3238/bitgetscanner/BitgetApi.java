@@ -124,6 +124,12 @@ public final class BitgetApi {
     /** 조기 손절용 마감 캔들 캐시(60초) — 종목·주기별 */
     private static final ConcurrentHashMap<String, Object[]> CANDLE_CACHE = new ConcurrentHashMap<>();
     private static final long CANDLE_TTL_MS = 60_000L;
+    /**
+     * 통합계정(v3) 전략 주문 원본 캐시 — 한 주기에 여러 종목을 보므로 한 번의 HTTP 로 합친다(v1.7.1).
+     * 짧게만(2초) 기억해 방금 건 본절 SL 이 다음 조회에서 바로 보이게 한다.
+     */
+    private static final ConcurrentHashMap<String, Object[]> UTA_TPSL_CACHE = new ConcurrentHashMap<>();
+    private static final long UTA_TPSL_TTL_MS = 2_000L;
 
     private static AccountCache cache(Keys keys) {
         String id = keys == null ? "-" : keys.cacheKey();
@@ -138,6 +144,7 @@ public final class BitgetApi {
     /** API 키를 새로 저장·삭제하면 판별 결과를 버린다. */
     public static void forgetAccountMode() {
         CACHE.clear();
+        UTA_TPSL_CACHE.clear();
     }
 
     /** 지금까지 판별된 계정 종류 — 네트워크 호출 없음. 아직 모르면 "unknown". */
@@ -359,6 +366,7 @@ public final class BitgetApi {
         c.settingsAt = 0L;
         c.holdMode = "";
         c.marginModes.clear();
+        UTA_TPSL_CACHE.remove(keys.cacheKey());
     }
 
     /** v3 계정 설정(holdMode·종목별 마진 모드) — 5분 캐시 */
@@ -1090,8 +1098,39 @@ public final class BitgetApi {
         }
     }
 
-    /** 손익절 계획 주문(TP/SL) 목록 — planType=profit_loss 는 pos_profit·pos_loss·profit_plan·loss_plan·moving_plan 을 모두 포함한다 */
+    /**
+     * 손익절 계획 주문(TP/SL) 목록 — **계정 종류에 맞는 엔드포인트**로 읽는다(v1.7.1).
+     *
+     *  · 통합(UTA·v3) : `/api/v3/trade/unfilled-strategy-orders?category=USDT-FUTURES&type=tpsl`
+     *    을 COTA 정규 형식(`planType`·`triggerPrice`·`orderId`·`posSide`·`size`)으로 바꿔 돌려준다.
+     *  · 클래식(v2)   : `/api/v2/mix/order/orders-plan-pending?planType=profit_loss`
+     *    (pos_profit·pos_loss·profit_plan·loss_plan·moving_plan 을 모두 포함)
+     *  · 계정 종류 판별이 틀렸으면 `40084`/`40085` 를 보고 모드를 뒤집어 **한 번 더** 보낸다.
+     *    v1.7.0 까지 이 조회가 v2 만 불렀기 때문에 통합계정에서 `40085` 로 실패해 늘 빈 목록이었고,
+     *    그 결과 반익절 뒤 본절 SL 이동이 "기존 손절 없음"으로 판단됐다.
+     */
     public static JSONArray pendingTpslOrders(Keys keys, String symbol) throws Exception {
+        String mode = accountMode(keys);
+        if (MODE_UTA.equals(mode)) {
+            try {
+                return pendingTpslOrdersUta(keys, symbol);
+            } catch (ApiException e) {
+                if (!ERR_CLASSIC_MODE.equals(e.code)) throw e;
+                switchMode(keys, MODE_CLASSIC);
+                return pendingTpslOrdersClassic(keys, symbol);
+            }
+        }
+        try {
+            return pendingTpslOrdersClassic(keys, symbol);
+        } catch (ApiException e) {
+            if (!ERR_UTA_MODE.equals(e.code)) throw e;
+            switchMode(keys, MODE_UTA);
+            return pendingTpslOrdersUta(keys, symbol);
+        }
+    }
+
+    /** v2(클래식) 계획 주문 목록 */
+    private static JSONArray pendingTpslOrdersClassic(Keys keys, String symbol) throws Exception {
         StringBuilder path = new StringBuilder("/api/v2/mix/order/orders-plan-pending")
                 .append("?planType=profit_loss&productType=").append(PRODUCT)
                 .append("&marginCoin=").append(MARGIN_COIN);
@@ -1102,6 +1141,57 @@ public final class BitgetApi {
             if (list != null) return list;
         }
         return new JSONArray();
+    }
+
+    /**
+     * v3(통합) 전략 주문 → COTA 정규 계획 주문 목록.
+     *  · 한 행에 `stopLoss`·`takeProfit` 이 같이 올 수 있어 `pos_loss`/`pos_profit` 두 행으로 쪼갠다
+     *    (변환 규칙은 `UtaTpsl.plans` — javac 단위 검증).
+     *  · 문서상 조회에 symbol 필터가 없어 전체를 받아 여기서 거른다(응답은 2초 캐시).
+     */
+    private static JSONArray pendingTpslOrdersUta(Keys keys, String symbol) throws Exception {
+        JSONArray raw = utaStrategyOrders(keys);
+        JSONArray out = new JSONArray();
+        String want = symbol == null ? "" : symbol.trim();
+        for (int i = 0; i < raw.length(); i++) {
+            JSONObject row = raw.optJSONObject(i);
+            if (row == null) continue;
+            if (!want.isEmpty() && !want.equalsIgnoreCase(row.optString("symbol", ""))) continue;
+            String orderId = row.optString("orderId", row.optString("clientOid", ""));
+            for (java.util.Map<String, String> plan : UtaTpsl.plans(
+                    orderId,
+                    row.optString("posSide", ""),
+                    row.optString("qty", ""),
+                    row.optString("stopLoss", ""),
+                    row.optString("takeProfit", ""),
+                    row.optString("marginMode", ""),
+                    row.optString("tpslMode", ""))) {
+                out.put(new JSONObject(plan));
+            }
+        }
+        return out;
+    }
+
+    /** v3 미체결 전략 주문 원본(TP/SL) — 2초 캐시 */
+    private static JSONArray utaStrategyOrders(Keys keys) throws Exception {
+        String id = keys.cacheKey();
+        long now = System.currentTimeMillis();
+        Object[] cached = UTA_TPSL_CACHE.get(id);
+        if (cached != null && now - (Long) cached[1] < UTA_TPSL_TTL_MS) return (JSONArray) cached[0];
+        Object data = request(keys, "GET",
+                "/api/v3/trade/unfilled-strategy-orders?category=" + PRODUCT + "&type=" + UtaTpsl.TYPE_TPSL,
+                null);
+        JSONArray list = new JSONArray();
+        if (data instanceof JSONArray) {
+            list = (JSONArray) data;
+        } else if (data instanceof JSONObject) {
+            JSONObject d = (JSONObject) data;
+            JSONArray inner = d.optJSONArray("list");
+            if (inner == null) inner = d.optJSONArray("entrustedList");
+            if (inner != null) list = inner;
+        }
+        UTA_TPSL_CACHE.put(id, new Object[]{list, now});
+        return list;
     }
 
     /** 이 포지션의 손절 계획 주문 — 헤지/단방향 규칙은 `BreakevenRule.matchesPosition` 과 같다 */
@@ -1123,6 +1213,16 @@ public final class BitgetApi {
 
     /**
      * 이 포지션의 손절을 본절가로 옮긴다.
+     *
+     * v1.7.1 — **계정 종류에 맞는 경로**로 보낸다(예전에는 v2 전용이라 통합계정에서 늘 실패했다).
+     *   · 통합(UTA): `unfilled-strategy-orders` 로 기존 SL 을 찾아 `modify-strategy-order` →
+     *     실패하면 `place-strategy-order` 로 본절 SL 을 **먼저** 등록하고 옛 주문을 `cancel-strategy-order` 로 취소.
+     *   · 클래식(v2): `modify-tpsl-order` → `place-tpsl-order` (+ `cancel-plan-order`).
+     *   · 모드 판별이 틀렸으면(40084/40085) 모드를 뒤집어 반대 경로로 한 번 더 시도한다.
+     *
+     * 실패해도 반익절은 이미 끝난 상태이므로 예외를 던지지 않고 결과로 알린다
+     * (서비스가 "다음 주기 재시도"를 예약한다 — `BreakevenRule.shouldRetry`).
+     *
      * @param holdSide `long` / `short`
      * @param entry    진입가(본절 기준) — 포지션 openPriceAvg 를 넣는다
      */
@@ -1138,12 +1238,77 @@ public final class BitgetApi {
             return new BreakevenResult(false, "none", "", "", "본절가를 계산하지 못했습니다.");
         }
 
+        String mode;
+        try {
+            mode = accountMode(keys);
+        } catch (Exception e) {
+            // 계정 종류를 못 읽어도 본절 이동은 시도한다 — 실패하면 아래에서 모드를 뒤집어 한 번 더.
+            mode = MODE_CLASSIC;
+        }
+        boolean uta = MODE_UTA.equals(mode);
+        Attempt attempt = uta
+                ? attemptUta(keys, symbol, holdSide, entry, hedge, longSide, trigger)
+                : attemptClassic(keys, symbol, holdSide, entry, hedge, longSide, trigger);
+        if (attempt.modeMismatch) {
+            // 반대 계좌 종류로 한 번만 더 — 두 번 다 40084/40085 면 모드를 판별하지 못한 것이다.
+            if (uta) {
+                switchMode(keys, MODE_CLASSIC);
+                attempt = attemptClassic(keys, symbol, holdSide, entry, hedge, longSide, trigger);
+            } else {
+                switchMode(keys, MODE_UTA);
+                attempt = attemptUta(keys, symbol, holdSide, entry, hedge, longSide, trigger);
+            }
+            if (attempt.modeMismatch) {
+                return new BreakevenResult(false, "none", trigger, "",
+                        "계좌 종류(통합/클래식)를 판별하지 못해 손절을 옮기지 못했습니다.");
+            }
+        }
+        return new BreakevenResult(attempt.ok, attempt.via, trigger, attempt.orderId, attempt.message);
+    }
+
+    /** 본절 이동 한 번의 결과 — 모드 불일치(40084/40085)를 따로 표시해 반대 경로로 재시도한다 */
+    private static final class Attempt {
+        boolean ok;
+        boolean modeMismatch;
+        String via = "none";
+        String orderId = "";
+        String message = "";
+
+        static Attempt done(String via, String orderId) {
+            Attempt a = new Attempt();
+            a.ok = true;
+            a.via = via;
+            a.orderId = orderId == null ? "" : orderId;
+            return a;
+        }
+
+        static Attempt mismatch() {
+            Attempt a = new Attempt();
+            a.modeMismatch = true;
+            return a;
+        }
+
+        static Attempt failed(String message) {
+            Attempt a = new Attempt();
+            a.message = message == null ? "" : message;
+            return a;
+        }
+    }
+
+    /** 계정 종류에 따른 모드 불일치 코드인가 */
+    private static boolean isModeMismatch(ApiException e, boolean uta) {
+        return uta ? ERR_CLASSIC_MODE.equals(e.code) : ERR_UTA_MODE.equals(e.code);
+    }
+
+    /** 본절 이동 — v2(클래식) 경로 */
+    private static Attempt attemptClassic(Keys keys, String symbol, String holdSide, double entry,
+                                          boolean hedge, boolean longSide, String trigger) {
         JSONObject existing = findStopLossPlan(keys, symbol, holdSide, hedge);
+        String existingId = existing == null ? "" : existing.optString("orderId", existing.optString("clientOid", ""));
         if (existing != null) {
             double current = num(existing.optString("triggerPrice", "0"));
-            String existingId = existing.optString("orderId", existing.optString("clientOid", ""));
             if (!BreakevenRule.worthMoving(longSide, current, entry)) {
-                return new BreakevenResult(true, "already", existing.optString("triggerPrice", ""), existingId, "");
+                return Attempt.done("already", existingId);
             }
             // 1) 기존 손절 주문의 트리거만 바꾼다 — 포지션 TP/SL 이면 size 는 빈 문자열이다.
             if (!existingId.isEmpty()) {
@@ -1159,9 +1324,12 @@ public final class BitgetApi {
                     body.put("executePrice", "0");
                     Object res = request(keys, "POST", "/api/v2/mix/order/modify-tpsl-order", body);
                     String oid = res instanceof JSONObject ? ((JSONObject) res).optString("orderId", existingId) : existingId;
-                    return new BreakevenResult(true, "modify", trigger, oid, "");
-                } catch (Exception ignored) {
+                    return Attempt.done("modify", oid);
+                } catch (ApiException e) {
+                    if (isModeMismatch(e, false)) return Attempt.mismatch();
                     // 수정 미지원(수량형 loss_plan 등) — 아래에서 새 SL 등록 후 옛 SL 취소.
+                } catch (Exception ignored) {
+                    /* 위와 같다 */
                 }
             }
         }
@@ -1181,19 +1349,85 @@ public final class BitgetApi {
             Object res = request(keys, "POST", "/api/v2/mix/order/place-tpsl-order", body);
             String oid = res instanceof JSONObject ? ((JSONObject) res).optString("orderId", "") : "";
             // 새 SL 이 실제로 걸린 뒤에만 옛 SL 를 취소한다(무방비 구간을 만들지 않는다).
-            if (existing != null) {
-                cancelPlanOrder(keys, symbol, existing.optString("orderId", existing.optString("clientOid", "")));
-            }
-            return new BreakevenResult(true, "place", trigger, oid, "");
+            if (existing != null) cancelPlanOrder(keys, symbol, existingId);
+            return Attempt.done("place", oid);
+        } catch (ApiException e) {
+            if (isModeMismatch(e, false)) return Attempt.mismatch();
+            return Attempt.failed(e.friendly());
         } catch (Exception e) {
-            String reason = e instanceof ApiException ? ((ApiException) e).friendly() : String.valueOf(e.getMessage());
-            return new BreakevenResult(false, "none", trigger, "", reason);
+            return Attempt.failed(String.valueOf(e.getMessage()));
         }
     }
 
-    /** 계획 주문 취소 — 실패해도 예외를 던지지 않는다(본절 SL 은 그대로 살아 있다) */
+    /** 본절 이동 — v3(통합) 경로 */
+    private static Attempt attemptUta(Keys keys, String symbol, String holdSide, double entry,
+                                      boolean hedge, boolean longSide, String trigger) {
+        JSONObject existing = findStopLossPlan(keys, symbol, holdSide, hedge);
+        String existingId = existing == null ? "" : existing.optString("orderId", existing.optString("clientOid", ""));
+        if (existing != null) {
+            double current = num(existing.optString("triggerPrice", "0"));
+            if (!BreakevenRule.worthMoving(longSide, current, entry)) {
+                return Attempt.done("already", existingId);
+            }
+            // 1) 전략 주문의 손절 트리거만 바꾼다.
+            if (!existingId.isEmpty()) {
+                try {
+                    Object res = request(keys, "POST", "/api/v3/trade/modify-strategy-order",
+                            new JSONObject(UtaTpsl.modifyBody(existingId, trigger)));
+                    String oid = res instanceof JSONObject ? ((JSONObject) res).optString("orderId", existingId) : existingId;
+                    return Attempt.done("modify", oid);
+                } catch (ApiException e) {
+                    if (isModeMismatch(e, true)) return Attempt.mismatch();
+                    // 수정 미지원(부분 TP/SL·구주문 등) — 새 전략 주문을 등록하고 옛 주문을 취소한다.
+                } catch (Exception ignored) {
+                    /* 위와 같다 */
+                }
+            }
+        }
+
+        // 2) 본절 손절 전략 주문(tpsl·full)을 먼저 등록한다.
+        String oidKey = UtaTpsl.clientOid(symbol, holdSide, trigger);
+        try {
+            Object res = request(keys, "POST", "/api/v3/trade/place-strategy-order",
+                    new JSONObject(UtaTpsl.placeBody(
+                            symbol, holdSide, hedge, symbolMarginMode(keys, symbol), trigger, oidKey)));
+            String oid = res instanceof JSONObject ? ((JSONObject) res).optString("orderId", "") : "";
+            if (existing != null) cancelPlanOrder(keys, symbol, existingId);
+            return Attempt.done("place", oid);
+        } catch (ApiException e) {
+            if (isModeMismatch(e, true)) return Attempt.mismatch();
+            if (ERR_DUPLICATE_OID.equals(e.code)) {
+                // 같은 clientOid 로 이미 접수됨 — 앞선 시도(응답 유실)의 본절 SL 이 살아 있다.
+                // 옛 손절은 본절선보다 멀어 먼저 걸리지 않으므로 그대로 둔다.
+                return Attempt.done("place", "");
+            }
+            return Attempt.failed(e.friendly());
+        } catch (Exception e) {
+            return Attempt.failed(String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** 계획 주문 취소 — 실패해도 예외를 던지지 않는다(본절 SL 은 그대로 살아 있다). 계정 종류별 엔드포인트(v1.7.1) */
     private static void cancelPlanOrder(Keys keys, String symbol, String orderId) {
         if (orderId == null || orderId.isEmpty()) return;
+        String mode;
+        try {
+            mode = accountMode(keys);
+        } catch (Exception e) {
+            mode = MODE_CLASSIC;
+        }
+        if (MODE_UTA.equals(mode)) {
+            try {
+                request(keys, "POST", "/api/v3/trade/cancel-strategy-order",
+                        new JSONObject(UtaTpsl.cancelBody(orderId)));
+                return;
+            } catch (ApiException e) {
+                if (!ERR_CLASSIC_MODE.equals(e.code)) return;
+                switchMode(keys, MODE_CLASSIC);
+            } catch (Exception ignored) {
+                return;
+            }
+        }
         try {
             JSONObject body = new JSONObject();
             body.put("marginCoin", MARGIN_COIN);

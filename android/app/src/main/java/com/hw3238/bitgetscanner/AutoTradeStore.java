@@ -54,6 +54,8 @@ public final class AutoTradeStore {
     private static final String K_PARTIAL = "partial_tp_done";
     /** 50% 분할 조기 손절을 마친 포지션 키 — 여유형은 포지션당 1회만(v1.6.7) */
     private static final String K_PARTIAL_SL = "partial_sl_done";
+    /** 반익절 뒤 본절 SL 이동이 실패한 포지션 — 다음 주기에 다시 시도한다(v1.7.1). 값은 시도 횟수 */
+    private static final String K_BREAKEVEN = "breakeven_pending";
 
     private static final int LOG_LIMIT = 40;
     private static final int TRADED_LIMIT = 200;
@@ -453,9 +455,65 @@ public final class AutoTradeStore {
         prefs(context).edit().putString(K_PARTIAL, next.toString()).apply();
     }
 
+    /* ---------------- 반익절 뒤 본절 SL 재시도 (v1.7.1) ---------------- */
+
+    /** 본절 SL 이동을 다시 시도할 포지션 키 목록 */
+    public static JSONArray breakevenPending(Context context) {
+        JSONArray out = new JSONArray();
+        java.util.Iterator<String> it = breakevenBox(context).keys();
+        while (it.hasNext()) out.put(it.next());
+        return out;
+    }
+
+    /** 이 포지션의 본절 SL 이동 시도 횟수 — 대기 중이 아니면 0 */
+    public static int breakevenAttempts(Context context, String posKey) {
+        if (posKey == null || posKey.isEmpty()) return 0;
+        return breakevenBox(context).optInt(posKey, 0);
+    }
+
+    /** 본절 SL 이동이 실패한 포지션을 다음 주기 재시도 대기로 남긴다(값 = 지금까지 시도 횟수) */
+    public static void markBreakevenPending(Context context, String posKey, int attempts) {
+        if (posKey == null || posKey.isEmpty()) return;
+        try {
+            JSONObject box = breakevenBox(context);
+            box.put(posKey, Math.max(1, Math.min(BreakevenRule.MAX_ATTEMPTS, attempts)));
+            // 상한 — 살아 있는 포지션 정리(retainPositions)가 대부분을 먼저 지운다.
+            while (box.length() > PARTIAL_LIMIT) {
+                java.util.Iterator<String> it = box.keys();
+                if (!it.hasNext()) break;
+                box.remove(it.next());
+            }
+            prefs(context).edit().putString(K_BREAKEVEN, box.toString()).apply();
+        } catch (Exception ignored) {
+            /* 저장 실패 — 반익절 완료 표시만으로도 다음 주기는 계속 돕니다 */
+        }
+    }
+
+    /** 본절 SL 이동 성공·포기 — 재시도 대기에서 뺍니다 */
+    public static void clearBreakevenPending(Context context, String posKey) {
+        if (posKey == null || posKey.isEmpty()) return;
+        try {
+            JSONObject box = breakevenBox(context);
+            if (!box.has(posKey)) return;
+            box.remove(posKey);
+            prefs(context).edit().putString(K_BREAKEVEN, box.toString()).apply();
+        } catch (Exception ignored) {
+            /* 정리는 다음 주기에 다시 시도한다 */
+        }
+    }
+
+    private static JSONObject breakevenBox(Context context) {
+        try {
+            return new JSONObject(prefs(context).getString(K_BREAKEVEN, "{}"));
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
     /**
      * 지금 살아 있는 포지션 키만 남긴다 — 청산된 포지션의 목표 기록·반익절 완료 표시를 정리한다.
      *  · 같은 종목에 다시 진입하면 새 포지션이므로 반익절을 처음부터 다시 할 수 있어야 한다.
+     *  · 본절 SL 재시도 대기(v1.7.1)도 포지션이 닫히면 지운다.
      */
     public static void retainPositions(Context context, java.util.Set<String> alive) {
         try {
@@ -485,12 +543,21 @@ public final class AutoTradeStore {
                 if (alive != null && alive.contains(key)) nextSl.put(key);
                 else changed = true;
             }
+            JSONObject beBox = breakevenBox(context);
+            JSONObject nextBe = new JSONObject();
+            java.util.Iterator<String> beIt = beBox.keys();
+            while (beIt.hasNext()) {
+                String key = beIt.next();
+                if (alive != null && alive.contains(key)) nextBe.put(key, beBox.opt(key));
+                else changed = true;
+            }
             if (!changed) return;
             prefs(context)
                 .edit()
                 .putString(K_TARGETS, nextBox.toString())
                 .putString(K_PARTIAL, nextArr.toString())
                 .putString(K_PARTIAL_SL, nextSl.toString())
+                .putString(K_BREAKEVEN, nextBe.toString())
                 .apply();
         } catch (Exception ignored) {
             /* 정리는 다음 주기에 다시 시도한다 */

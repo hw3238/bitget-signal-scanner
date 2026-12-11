@@ -1,7 +1,7 @@
 {
-  "versionCode": 23,
-  "versionName": "1.7.0",
+  "versionCode": 24,
+  "versionName": "1.7.1",
   "apk": "https://github.com/hw3238/bitget-signal-scanner/releases/latest/download/bitget-crt-scanner.apk",
   "web": "https://hw3238.github.io/bitget-signal-scanner/",
-  "notes": "v1.7.0 — 비트겟 앱에 OKX 터미널 UI 이식: 메뉴 19도구(롱숏 심리·펀딩비 차익·오더북 벽·OI 스파이크·히트맵·백테스트 랩·포지션 관제탑·고점 숏) · 새 매트 블랙·네온 라임 아이콘"
+  "notes": "v1.7.1 — 통합계정(UTA)에서 반익절 뒤 본절 스탑로스가 옮겨지지 않던 문제 수정: v3 전략 주문 API(unfilled/modify/place/cancel-strategy-order) 지원 · 실패 시 다음 주기 최대 4회 재시도"
 }

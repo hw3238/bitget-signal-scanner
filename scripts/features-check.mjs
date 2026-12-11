@@ -502,11 +502,11 @@ const run = async () => {
 
   /* ---------- 15) 버전 표기 ---------- */
   const versionInfo = await fetch(`${URL}version.json`).then((r) => r.json()).catch(() => null);
-  check('version.json = 1.7.0 / code 23', versionInfo?.versionName === '1.7.0' && versionInfo?.versionCode === 23, JSON.stringify(versionInfo));
+  check('version.json = 1.7.1 / code 24', versionInfo?.versionName === '1.7.1' && versionInfo?.versionCode === 24, JSON.stringify(versionInfo));
   await page.locator('.bottom-nav button[data-tab="settings"]').click();
   await page.waitForTimeout(1000);
   const settingsText = await page.evaluate(() => document.querySelector('.settings-tab, [data-settings]')?.innerText ?? document.body.innerText.slice(0, 6000));
-  check('설정 화면 버전 안내 v1.7.0', /v?1\.7\.0/.test(settingsText), (settingsText.match(/1\.7\.0/g) ?? []).length + '회 등장');
+  check('설정 화면 버전 안내 v1.7.1', /v?1\.7\.1/.test(settingsText), (settingsText.match(/1\.7\.1/g) ?? []).length + '회 등장');
 
   /* ---------- 16) 콘솔·오류 ---------- */
   const realErrors = consoleErrors.filter((e) => !/429|Failed to load resource|net::ERR/.test(e));

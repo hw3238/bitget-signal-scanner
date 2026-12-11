@@ -277,6 +277,8 @@ public class AutoTradeService extends Service {
         // 다음 주기에 반익절을 두 번 넣을 수 있다. (포지션이 0건이면 청산된 기록 정리만 한다)
         if (positionsOk) {
             checkPartialTp(keys, config, heldPositions, posMode, earlyClosed, System.currentTimeMillis());
+            // 🛡 v1.7.1 — 반익절 직후 본절 SL 이동이 실패한 포지션을 여기서 다시 시도한다.
+            retryBreakeven(keys, heldPositions, posMode, earlyClosed);
         }
 
         /* --- 감시 목록 확인 --- */
@@ -709,14 +711,19 @@ public class AutoTradeService extends Service {
                 //   · 실패해도 반익절 상태는 유지하고 이유만 로그에 남긴다(기존 손절선이 그대로 살아 있다).
                 BitgetApi.BreakevenResult be = BitgetApi.moveStopToBreakeven(keys, symbol, holdSide, entry, posMode);
                 if (be.ok) {
+                    AutoTradeStore.clearBreakevenPending(this, key);
                     double beStop = BitgetApi.num(be.trigger);
                     if (!"already".equals(be.via)) {
                         AutoTradeStore.savePositionTarget(this, key, entry, target, beStop > 0 ? beStop : entry);
                     }
                     AutoTradeStore.addLog(this, "partial", BreakevenRule.logText(be.trigger));
                 } else {
+                    // v1.7.1 — 일시적 API·정산 지연으로 한 번 실패할 수 있다. 반익절 완료 표시는 그대로 두고
+                    //   본절 SL 재시도 대기만 남겨, 다음 주기부터 `retryBreakeven` 이 다시 시도한다.
+                    AutoTradeStore.markBreakevenPending(this, key, 1);
                     AutoTradeStore.addLog(this, "error", base
-                            + " 본절 스탑로스 재설정 실패 — " + be.message + " · 반익절은 완료(기존 손절가 유지)");
+                            + " 본절 스탑로스 재설정 실패 — " + be.message
+                            + " · 반익절은 완료(기존 손절가 유지) · " + BreakevenRule.retryText(1) + " 예정");
                 }
                 Double peak = peakR.get(key);
                 String text = String.format(Locale.US,
@@ -737,6 +744,84 @@ public class AutoTradeService extends Service {
 
         // 살아 있는 포지션 것만 남긴다 — 청산된 포지션의 기록을 같은 종목 재진입이 물려받지 않게.
         AutoTradeStore.retainPositions(this, alive);
+    }
+
+    /**
+     * 🛡 v1.7.1 — 반익절 뒤 본절 SL 이동이 실패한 포지션을 다음 주기부터 다시 시도한다.
+     *
+     * v1.7.0 까지는 실패하면 로그만 남기고 `isPartialTpDone` 때문에 다시는 시도하지 않았다.
+     * 반익절 직후에는 거래소 정산·API 가 잠깐 흔들릴 수 있으므로, 실패를 "포기"가 아니라
+     * "다음 주기 재시도"로 다룬다. 무한 반복은 하지 않는다(`BreakevenRule.shouldRetry` — 4회까지).
+     *
+     *  · 포지션이 이미 닫혔거나(사망) 방금 조기 청산했으면 대기만 지운다.
+     *  · 이미 본절 이상이면 `moveStopToBreakeven` 이 `already` 를 돌려주므로 안전하다(수익 보호를 되돌리지 않음).
+     *  · 성공하면 저장된 손절가도 본절로 바꿔 이후 조기 청산 판단이 옛 손절가를 쓰지 않게 한다.
+     */
+    private void retryBreakeven(
+            BitgetApi.Keys keys,
+            JSONArray held,
+            String posMode,
+            java.util.Set<String> skip) {
+        JSONArray pending = AutoTradeStore.breakevenPending(this);
+        if (pending.length() == 0) return;
+
+        java.util.Map<String, JSONObject> byKey = new java.util.HashMap<>();
+        for (int i = 0; i < held.length(); i++) {
+            JSONObject p = held.optJSONObject(i);
+            if (p == null) continue;
+            String symbol = p.optString("symbol", "");
+            if (symbol.isEmpty()) continue;
+            String key = symbol + "|" + p.optString("holdSide", "long").toLowerCase(Locale.ROOT);
+            byKey.put(key, p);
+        }
+
+        for (int i = 0; i < pending.length(); i++) {
+            String key = pending.optString(i, "");
+            if (key.isEmpty()) continue;
+            JSONObject p = byKey.get(key);
+            // 포지션이 닫혔거나 이번 주기에 조기 청산됐다 — 재시도할 대상이 없다.
+            if (p == null || (skip != null && skip.contains(key))) {
+                AutoTradeStore.clearBreakevenPending(this, key);
+                continue;
+            }
+            String symbol = p.optString("symbol", "");
+            String holdSide = p.optString("holdSide", "long").toLowerCase(Locale.ROOT);
+            String base = symbol.replace("USDT", "");
+            int attempts = AutoTradeStore.breakevenAttempts(this, key);
+            if (!BreakevenRule.shouldRetry(attempts, true)) {
+                AutoTradeStore.clearBreakevenPending(this, key);
+                AutoTradeStore.addLog(this, "error", String.format(Locale.US,
+                        "%s %s 본절 스탑로스 이동을 %d회 시도했지만 성공하지 못했습니다 — 재시도를 멈춥니다. "
+                                + "거래소 앱에서 손절 주문을 직접 확인해 주세요.",
+                        base, holdSide, attempts));
+                continue;
+            }
+
+            double entry = p.optDouble("openPriceAvg", 0);
+            JSONObject saved = AutoTradeStore.positionTarget(this, key);
+            if (!(entry > 0) && saved != null) entry = saved.optDouble("entry", 0);
+            if (!(entry > 0)) {
+                // 진입가를 모르면 본절가를 계산할 수 없다 — 대기만 지운다(기존 손절선은 그대로 살아 있다).
+                AutoTradeStore.clearBreakevenPending(this, key);
+                continue;
+            }
+
+            BitgetApi.BreakevenResult be = BitgetApi.moveStopToBreakeven(keys, symbol, holdSide, entry, posMode);
+            if (be.ok) {
+                AutoTradeStore.clearBreakevenPending(this, key);
+                double beStop = BitgetApi.num(be.trigger);
+                double target = saved == null ? 0 : saved.optDouble("target", 0);
+                if (!"already".equals(be.via)) {
+                    AutoTradeStore.savePositionTarget(this, key, entry, target, beStop > 0 ? beStop : entry);
+                }
+                AutoTradeStore.addLog(this, "partial", base + " " + holdSide + " "
+                        + BreakevenRule.logText(be.trigger) + " (재시도 성공)");
+                continue;
+            }
+            AutoTradeStore.markBreakevenPending(this, key, attempts + 1);
+            AutoTradeStore.addLog(this, "info", base + " " + holdSide + " 본절 스탑로스 재시도 실패 — "
+                    + be.message + " · 다음 주기에 다시 시도합니다");
+        }
     }
 
     /** 반익절 보류 사유 — 포지션·문구당 한 번만 로그에 남긴다 */

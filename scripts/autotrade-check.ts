@@ -1796,6 +1796,36 @@ check(
     /positionStrategyId/.test(storeSrc) &&
     /id = prev == null \? "" : prev\.optString\("strategyId", ""\)/.test(storeSrc),
 );
+/* v1.7.1 — 통합계정(UTA) 에서도 반익절 뒤 본절 SL 이 실제로 옮겨지는지(소스 계약) */
+const bitgetSrc = readFileSync('android/app/src/main/java/com/hw3238/bitgetscanner/BitgetApi.java', 'utf8');
+check(
+  '네이티브 BitgetApi: TP/SL 조회가 v3 unfilled-strategy-orders 로 폴백한다',
+  /\/api\/v3\/trade\/unfilled-strategy-orders\?category=/.test(bitgetSrc) &&
+    /UtaTpsl\.plans\(/.test(bitgetSrc) &&
+    /ERR_UTA_MODE\.equals\(e\.code\)/.test(bitgetSrc),
+);
+check(
+  '네이티브 BitgetApi: 본절 이동이 v3 modify·place·cancel-strategy-order 를 쓴다',
+  /\/api\/v3\/trade\/modify-strategy-order/.test(bitgetSrc) &&
+    /\/api\/v3\/trade\/place-strategy-order/.test(bitgetSrc) &&
+    /\/api\/v3\/trade\/cancel-strategy-order/.test(bitgetSrc) &&
+    /UtaTpsl\.placeBody\(/.test(bitgetSrc) &&
+    /isModeMismatch\(e, true\)/.test(bitgetSrc),
+);
+check(
+  '네이티브 저장소: 본절 SL 재시도 대기(breakeven_pending) 키 · 포지션 종료 시 정리',
+  /K_BREAKEVEN = "breakeven_pending"/.test(storeSrc) &&
+    /putString\(K_BREAKEVEN, nextBe\.toString\(\)\)/.test(storeSrc) &&
+    /markBreakevenPending/.test(storeSrc) &&
+    /clearBreakevenPending/.test(storeSrc),
+);
+check(
+  '네이티브 서비스: 반익절 본절 SL 실패 → 다음 주기 재시도',
+  /markBreakevenPending\(this, key, 1\)/.test(serviceSrc) &&
+    /retryBreakeven\(keys, heldPositions, posMode, earlyClosed\)/.test(serviceSrc) &&
+    /BreakevenRule\.shouldRetry\(attempts, true\)/.test(serviceSrc) &&
+    /moveStopToBreakeven\(keys, symbol, holdSide, entry, posMode\)/.test(serviceSrc),
+);
 
 console.log('');
 console.log(`자동매매 단위 검증: ${pass}/${pass + fails.length} 통과`);

@@ -73,6 +73,16 @@ public final class BreakevenRuleTest {
         check("로그 문구", "🛡 본절 스탑로스 설정 @ 0.25".equals(BreakevenRule.logText("0.25")), BreakevenRule.logText("0.25"));
         check("본절가가 비면 '진입가' 표기", "🛡 본절 스탑로스 설정 @ 진입가".equals(BreakevenRule.logText("  ")), BreakevenRule.logText("  "));
 
+        /* 6) 재시도 규칙 (v1.7.1) — 반익절 직후 실패는 다음 주기에 다시 */
+        check("재시도: 첫 실패(0회) → 다시 시도", BreakevenRule.shouldRetry(0, true), "");
+        check("재시도: 3회까지 시도", BreakevenRule.shouldRetry(BreakevenRule.MAX_ATTEMPTS - 1, true),
+                BreakevenRule.MAX_ATTEMPTS + "회 상한");
+        check("재시도: 상한에 닿으면 멈춘다", !BreakevenRule.shouldRetry(BreakevenRule.MAX_ATTEMPTS, true), "");
+        check("재시도: 포지션이 없으면 시도하지 않는다", !BreakevenRule.shouldRetry(0, false), "");
+        check("재시도: 음수 횟수도 안전", BreakevenRule.shouldRetry(-3, true), "");
+        check("재시도 문구", "🛡 본절 스탑로스 2/4회 재시도".equals(BreakevenRule.retryText(2)), BreakevenRule.retryText(2));
+        check("재시도 문구 상한 고정", BreakevenRule.retryText(99).contains("4/4"), BreakevenRule.retryText(99));
+
         System.out.println();
         System.out.println("네이티브 본절 스탑로스 단위 검증: " + pass + "/" + (pass + fail) + " 통과");
         if (fail > 0) System.exit(1);
