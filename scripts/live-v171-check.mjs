@@ -16,7 +16,7 @@ import { mkdirSync } from 'node:fs';
 import './lib/chromium-env.mjs';
 import { installE2EStubs, seedAuthSession } from './lib/auth-seed.mjs';
 
-const URL = 'https://hw3238.github.io/bitget-signal-scanner/';
+const SITE = 'https://hw3238.github.io/bitget-signal-scanner/';
 const OUT = 'docs/screens';
 const REPO = 'hw3238/bitget-signal-scanner';
 const VERSION = '1.7.1';
@@ -30,7 +30,7 @@ const check = (name, ok, detail = '') => {
 };
 
 /* 1) 배포본 메타 */
-const meta = await (await fetch(`${URL}version.json?t=${Date.now()}`)).json();
+const meta = await (await fetch(`${SITE}version.json?t=${Date.now()}`)).json();
 check(
   `배포본 version.json = ${VERSION} / versionCode ${VERSION_CODE}`,
   meta.versionName === VERSION && meta.versionCode === VERSION_CODE,
@@ -55,9 +55,9 @@ check('APK 크기 = 릴리즈 자산', apkBuf.length === apkAsset?.size, `${apkB
 check('APK 가 zip(PK) 시그니처', apkBuf.slice(0, 2).toString() === 'PK', apkBuf.slice(0, 2).toString('hex'));
 
 /* 3) 배포 번들에 버전 문자열 */
-const html = await (await fetch(`${URL}?t=${Date.now()}`)).text();
+const html = await (await fetch(`${SITE}?t=${Date.now()}`)).text();
 const jsPath = (html.match(/src="([^"]*assets\/index-[^"]+\.js)"/) ?? [])[1] ?? '';
-const bundle = jsPath ? await (await fetch(new URL(jsPath, URL))).text() : '';
+const bundle = jsPath ? await (await fetch(new URL(jsPath, SITE))).text() : '';
 check('배포 번들에 v1.7.1 표기', bundle.includes(VERSION), jsPath || '(번들 경로를 찾지 못함)');
 
 /* 4) 실브라우저 — 설정 화면 버전 안내 */
@@ -85,7 +85,7 @@ try {
   });
   page.on('pageerror', (e) => pageErrors.push(String(e)));
 
-  await page.goto(URL, { waitUntil: 'domcontentloaded' });
+  await page.goto(SITE, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(
     () => {
       const b = document.querySelector('.scanner-tab .rescan');
