@@ -810,9 +810,10 @@ public class AutoTradeService extends Service {
             if (be.ok) {
                 AutoTradeStore.clearBreakevenPending(this, key);
                 double beStop = BitgetApi.num(be.trigger);
-                double target = saved == null ? 0 : saved.optDouble("target", 0);
-                if (!"already".equals(be.via)) {
-                    AutoTradeStore.savePositionTarget(this, key, entry, target, beStop > 0 ? beStop : entry);
+                // 저장된 목표 기록이 있는 포지션만 손절가를 갱신한다(없으면 거래소 포지션 값으로 판단).
+                if (saved != null && !"already".equals(be.via)) {
+                    AutoTradeStore.savePositionTarget(this, key, entry, saved.optDouble("target", 0),
+                            beStop > 0 ? beStop : entry);
                 }
                 AutoTradeStore.addLog(this, "partial", base + " " + holdSide + " "
                         + BreakevenRule.logText(be.trigger) + " (재시도 성공)");
