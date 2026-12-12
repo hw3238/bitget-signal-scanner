@@ -18,10 +18,23 @@
  *   ④ 투매 소화·매집 거래량 volumeAbsorption 18 — 저점 부근 음봉 소화 + 양봉 전환 + 거래량 유입
  *   ⑤ 숏 과밀·숏스퀴즈 연료 shortSqueeze    10 — 음수 펀딩비 · OI 축적(현물은 확인 불가 처리)
  *   ⑥ 구조적 손익비        rrSetup          10 — 비추격 + 직전 스윙 저점 손절 + 2.5R 이상 목표
+ *
+ * v1.7.2 — **대형 메이저 제외 · 알트 전 종목 + 🐋 수상한 거래**
+ *   · 탐색 대상은 비트겟 USDT-M **알트 전 종목**이다(BTC·ETH·SOL 같은 시총 상위 대형주와 스테이블은 뺀다).
+ *     거래대금 하한·상위 N컷으로 저시총·밈코인을 걸러내지 않는다(전 종목 1H 캔들 스캔).
+ *   · 차트 점수(6요건 100점) 옆에 `suspiciousScore`(0~100) → `suspiciousBonus`(0~15)를 더한다.
+ *     화면은 `차트 점수 / 🐋 보너스`를 분리해 보여주고, 총점(`score`)으로 정렬한다.
+ *   · BTC 1시간봉은 **기준선(시장 방향)으로만** 내부에서 쓰고 후보 목록에는 올리지 않는다.
  */
 import type { Candle, Contract, Signal, TF, Ticker } from './types';
 import { atr, clamp, ema, rsi } from './indicators';
 import { recommendLeverage } from '../lib/profile';
+import {
+  EMPTY_FLOW,
+  SUSPICIOUS_MAX_BONUS,
+  type SuspiciousFlow,
+  type SuspiciousSignal,
+} from './suspiciousFlow';
 
 /* ------------------------------------------------------------------ *
  * 6요건 정의
@@ -138,8 +151,18 @@ export interface SurgePick {
   change24h: number;
   quoteVolume: number;
   fundingRate: number;
-  /** 0~100 */
+  /** 0~100 — 6요건 점수(추격 감점 반영). 🐋 보너스를 뺀 **차트 점수** */
+  chartScore: number;
+  /** 차트 점수 + 🐋 보너스 — 정렬·화면 표시 총점 */
   score: number;
+  /** 🐋 수상한 거래 점수 0~100 */
+  suspiciousScore: number;
+  /** 차트 점수에 더한 🐋 보너스 0~15 */
+  suspiciousBonus: number;
+  /** 🐋 근거 목록(라벨·실제 수치·출처·링크) — 근거가 없으면 빈 배열 */
+  suspiciousSignals: SuspiciousSignal[];
+  /** 🐋 수상한 거래 필터 통과 여부 */
+  hasSuspicious: boolean;
   /** Pass 요건 개수(0~6) */
   passed: number;
   reqs: SurgeReq[];
@@ -170,8 +193,8 @@ export interface SurgePick {
   analyzedAt: number;
 }
 
-/** 급등 탐색기(바닥 반전) 화면 필터 */
-export type SurgeFilter = 'all' | 'sweep' | 'divergence' | 'absorption' | 'short';
+/** 급등 탐색기(바닥 반전) 화면 필터 — 마지막 `suspicious` 는 차트가 아니라 수급 근거로 거른다. */
+export type SurgeFilter = 'all' | 'sweep' | 'divergence' | 'absorption' | 'short' | 'suspicious';
 
 export const SURGE_FILTERS: Array<{ key: SurgeFilter; label: string; req?: SurgeReqKey }> = [
   { key: 'all', label: '전체' },
@@ -179,10 +202,12 @@ export const SURGE_FILTERS: Array<{ key: SurgeFilter; label: string; req?: Surge
   { key: 'divergence', label: 'RSI 반전', req: 'rsiReversal' },
   { key: 'absorption', label: '매집', req: 'volumeAbsorption' },
   { key: 'short', label: '숏 과밀', req: 'shortSqueeze' },
+  { key: 'suspicious', label: '🐋 수상한 거래' },
 ];
 
-/** 필터 통과 — '전체'는 전부, 나머지는 해당 요건이 Pass 인 코인만 */
+/** 필터 통과 — '전체'는 전부, 요건 필터는 해당 요건 Pass, `🐋` 는 수상한 거래 포착만 */
 export function matchSurgeFilter(pick: SurgePick, filter: SurgeFilter): boolean {
+  if (filter === 'suspicious') return pick.hasSuspicious;
   const meta = SURGE_FILTERS.find((f) => f.key === filter);
   if (!meta?.req) return true;
   return pick.reqs.find((r) => r.key === meta.req)?.state === 'pass';
@@ -202,41 +227,139 @@ export interface SurgeUniverseRow {
 
 export interface SurgeUniverse {
   rows: SurgeUniverseRow[];
-  /** 비트겟 USDT-M 코인 선물 전체(FX·금 제외 — 주식 선물은 v1.6.1에서 제거) */
+  /** 비트겟 USDT-M 코인 선물 전체(FX·금·주식 선물 제외) */
   coinCount: number;
-  /** 거래대금 기준을 넘어 실제 탐색하는 종목 수 */
+  /** 대형 메이저·스테이블을 뺀 **실제 추적 종목 수**(= rows.length, limit 없음) */
   eligible: number;
-  minVolume: number;
+  /** 제외된 대형 메이저 수 (BTC·ETH·SOL …) */
+  majorExcluded: number;
+  /** 제외된 스테이블·법정화폐 페어 수 */
+  stableExcluded: number;
+  /** 24h 거래대금이 얇은 종목 수 — 제외하지 않고 카드에 '호가 얇음' 경고만 붙인다 */
+  thinCount: number;
 }
 
-/** 급등 탐색 최소 24h 거래대금 — 너무 얇은 종목은 호가 공백으로 미끄러져 추천에서 뺀다. */
-export const SURGE_MIN_VOLUME = 500_000;
+/**
+ * 🚫 급등 탐색기 제외 대상 — **대형 메이저 30종**.
+ *
+ *  · 사용자 지시(2026-12-12): "이건 대형 코인을 탐색하는 게 아닌" — 시총 최상위 대형주는 탐색 대상이 아니다.
+ *  · 기준: 2026-12 기준 시총 상위 30위권(스테이블 제외). 목록은 여기 한 곳만 고치면 된다.
+ *  · `1000PEPE` · `1MBABYDOGE` 처럼 계약 단위가 붙은 심볼도 `normalizeSurgeBase` 로 같은 코인으로 본다.
+ *  · BTC 1시간봉은 **기준선(시장 방향)으로만** 내부 참조하고 후보 목록에는 올리지 않는다.
+ */
+export const SURGE_MAJOR_BASES = new Set([
+  'BTC',
+  'ETH',
+  'SOL',
+  'XRP',
+  'BNB',
+  'ADA',
+  'DOGE',
+  'TRX',
+  'AVAX',
+  'TON',
+  'SUI',
+  'LTC',
+  'BCH',
+  'LINK',
+  'DOT',
+  'XLM',
+  'HBAR',
+  'UNI',
+  'ETC',
+  'ATOM',
+  'FIL',
+  'ICP',
+  'APT',
+  'ARB',
+  'OP',
+  'NEAR',
+  'POL',
+  'MATIC',
+  'RENDER',
+  'INJ',
+  'PEPE',
+  'SHIB',
+]);
+
+/** 스테이블·법정화폐 — 가격이 붙박이라 바닥 반전도 급등도 성립하지 않는다. */
+export const SURGE_STABLE_BASES = new Set([
+  'USDC',
+  'USDE',
+  'USD1',
+  'FDUSD',
+  'TUSD',
+  'DAI',
+  'PYUSD',
+  'USDP',
+  'USDD',
+  'EUR',
+  'TRY',
+  'BRL',
+  'USDT',
+]);
+
+/** `1000PEPE` → `PEPE` · `1MBABYDOGE` → `BABYDOGE` — 계약 단위 접두사를 뗀 기초 코인 */
+export function normalizeSurgeBase(baseOrSymbol: string): string {
+  const up = String(baseOrSymbol || '')
+    .trim()
+    .toUpperCase()
+    .replace(/USDT$/, '');
+  const match = /^(1000000|100000|10000|1000|10M|1M|100M|1B)(.+)$/.exec(up);
+  return match ? match[2] : up;
+}
+
+/** 대형 메이저(또는 스테이블) — 급등 탐색 대상에서 제외 */
+export function isSurgeExcluded(baseOrSymbol: string): boolean {
+  const base = normalizeSurgeBase(baseOrSymbol);
+  return SURGE_MAJOR_BASES.has(base) || SURGE_STABLE_BASES.has(base);
+}
+
+/** 24h 거래대금이 이보다 얇으면 카드에 '호가 얇음' 경고 — **탐색에서 빼지는 않는다**(저시총·밈코인 전 종목 추적). */
+export const SURGE_THIN_VOLUME = 1_000_000;
 
 /**
- * 탐색 대상 — 비트겟 USDT-M **코인** 선물(FX·금 제외) 중
- * 24시간 거래대금이 `minVolume` 이상인 종목을 거래대금 순으로.
+ * 탐색 대상 — 비트겟 USDT-M **코인 선물 알트 전 종목**.
+ *
+ *  · 제외: 대형 메이저(`SURGE_MAJOR_BASES`) · 스테이블(`SURGE_STABLE_BASES`) · FX/금/주식(RWA).
+ *  · 거래대금 하한·상위 N컷은 **없다** — 저시총·밈코인까지 전부 rows 에 들어간다(1H 캔들 스캔은 화면이 게이트로 조절).
+ *  · 정렬만 거래대금 내림차순 — 굵은 종목부터 스캔해 체감 속도를 높인다.
  */
 export function surgeUniverse(
   contracts: Contract[],
   tickers: Ticker[],
-  options: { minVolume?: number; limit?: number } = {},
+  options: { limit?: number } = {},
 ): SurgeUniverse {
-  const minVolume = options.minVolume ?? SURGE_MIN_VOLUME;
-  const limit = options.limit ?? 200;
+  const limit = options.limit ?? 0;
   const tickerBySymbol = new Map(tickers.map((t) => [t.symbol, t]));
   const coins = contracts.filter((c) => c.asset === 'crypto');
   const rows: SurgeUniverseRow[] = [];
+  let majorExcluded = 0;
+  let stableExcluded = 0;
+  let thinCount = 0;
   for (const c of coins) {
+    const base = c.base || c.symbol.replace(/USDT$/, '');
+    if (SURGE_MAJOR_BASES.has(normalizeSurgeBase(base))) {
+      majorExcluded += 1;
+      continue;
+    }
+    if (SURGE_STABLE_BASES.has(normalizeSurgeBase(base))) {
+      stableExcluded += 1;
+      continue;
+    }
     const t = tickerBySymbol.get(c.symbol);
-    if (!t || !(t.quoteVolume >= minVolume) || !(t.last > 0)) continue;
-    rows.push({ symbol: c.symbol, base: c.base, decimals: c.decimals, maxLever: c.maxLever, ticker: t });
+    if (!t || !(t.last > 0)) continue;
+    if ((t.quoteVolume ?? 0) < SURGE_THIN_VOLUME) thinCount += 1;
+    rows.push({ symbol: c.symbol, base, decimals: c.decimals, maxLever: c.maxLever, ticker: t });
   }
   rows.sort((a, b) => b.ticker.quoteVolume - a.ticker.quoteVolume);
   return {
-    rows: rows.slice(0, limit),
+    rows: limit > 0 ? rows.slice(0, limit) : rows,
     coinCount: coins.length,
     eligible: rows.length,
-    minVolume,
+    majorExcluded,
+    stableExcluded,
+    thinCount,
   };
 }
 
@@ -620,6 +743,8 @@ export function scoreSurge(input: SurgeInput): SurgePick | null {
   if (rsiNow >= 65) warnings.push(`RSI ${rsiNow.toFixed(0)} — 반등이 이미 진행됐습니다(분할 진입)`);
   if (atrPct >= 4) warnings.push(`변동성 큼(1H ATR ${atrPct.toFixed(1)}%) — 수량을 줄이세요`);
   if (riskPct >= 8) warnings.push(`손절 폭 ${riskPct.toFixed(1)}% — 레버리지가 청산 안전마진에 묶입니다`);
+  // 저시총·밈코인도 스캔한다 — 거래대금이 얇으면 호가 공백으로 미끄러질 수 있어 경고만 남긴다(제외하지 않는다).
+  if (!(t.quoteVolume >= SURGE_THIN_VOLUME)) warnings.push(`24h 거래대금 ${usdCompact(t.quoteVolume)} — 호가가 얇아 수량을 작게 잡으세요`);
 
   const tags: string[] = [];
   for (const f of SURGE_FILTERS) {
@@ -641,7 +766,12 @@ export function scoreSurge(input: SurgeInput): SurgePick | null {
     change24h,
     quoteVolume: t.quoteVolume,
     fundingRate: funding,
+    chartScore: score,
     score,
+    suspiciousScore: 0,
+    suspiciousBonus: 0,
+    suspiciousSignals: [],
+    hasSuspicious: false,
     passed,
     reqs,
     headline,
@@ -663,10 +793,36 @@ export function scoreSurge(input: SurgeInput): SurgePick | null {
 }
 
 /* ------------------------------------------------------------------ *
+ * 🐋 수상한 거래 결합
+ * ------------------------------------------------------------------ */
+
+/** 차트 점수(100) + 🐋 보너스(15) = 표시 총점 상한 */
+export const SURGE_MAX_TOTAL = SURGE_MAX_SCORE + SUSPICIOUS_MAX_BONUS;
+
+/**
+ * 차트 점수에 🐋 수상한 거래 보너스를 더한다 — **원본 pick 은 바꾸지 않는다.**
+ *  · `score = chartScore + suspiciousBonus` (총점으로 정렬·표시)
+ *  · 근거가 없으면(`flow` null 또는 빈 근거) 차트 점수 그대로 돌려준다(가짜 보너스 금지).
+ */
+export function applySuspiciousFlow(pick: SurgePick, flow: SuspiciousFlow | null | undefined): SurgePick {
+  const safe = flow && flow.signals.length ? flow : EMPTY_FLOW;
+  const chartScore = pick.chartScore ?? pick.score;
+  return {
+    ...pick,
+    chartScore,
+    suspiciousScore: safe.score,
+    suspiciousBonus: safe.bonus,
+    suspiciousSignals: safe.signals,
+    hasSuspicious: safe.hasSuspicious,
+    score: Math.min(SURGE_MAX_TOTAL, chartScore + safe.bonus),
+  };
+}
+
+/* ------------------------------------------------------------------ *
  * 정렬·주문 연동
  * ------------------------------------------------------------------ */
 
-/** 점수 → 요건 수 → 거래대금 순. 화면·차순위 목록이 같은 순서를 쓴다. */
+/** 총점(차트+🐋) → 요건 수 → 거래대금 순. 화면·차순위 목록이 같은 순서를 쓴다. */
 export function rankSurgePicks(picks: SurgePick[]): SurgePick[] {
   return [...picks].sort(
     (a, b) =>
@@ -699,12 +855,16 @@ export function surgePlanLines(pick: SurgePick): { entry: string; target: string
   const target = plainPrice(pick.plan.target, pick.decimals);
   const stop = plainPrice(pick.plan.stop, pick.decimals);
   const rr = `1 : ${pick.plan.rr.toFixed(1)}`;
+  const whale =
+    pick.suspiciousSignals.length > 0
+      ? `\n🐋 수상한 거래 ${pick.suspiciousSignals.slice(0, 3).map((s) => `${s.emoji} ${s.label}`).join(' · ')}`
+      : '';
   return {
     entry,
     target,
     stop,
     rr,
-    text: `${pick.base} 바닥 반전 ${pick.score}점(${pick.passed}/6)\n진입 ${entry} · 목표 ${target} · 손절 ${stop} · 손익비 ${rr} · ${pick.plan.leverage}x`,
+    text: `${pick.base} 바닥 반전 ${pick.score}점(${pick.passed}/6)\n진입 ${entry} · 목표 ${target} · 손절 ${stop} · 손익비 ${rr} · ${pick.plan.leverage}x${whale}`,
   };
 }
 

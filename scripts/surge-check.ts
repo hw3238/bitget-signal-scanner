@@ -6,12 +6,16 @@
  *  2) **진짜 바닥 반전** 합성 코인은 높은 점수·prime, **고점 추격** 코인은 낮은 점수·추격 배제를 확인한다
  *  3) 총점 = Σ(가중치 × 신용도) × (1 − 추격 감점) 이 성립하는지, 가중치 합이 100인지
  *  4) 매매 플랜(진입·목표·손절·손익비·레버리지) — 손절은 직전 스윙 저점 아래, 목표는 **2.5R 이상**
- *  5) 유니버스(주식선물·FX 제외) · 필터 · 정렬 · 원클릭 주문용 시그널 변환
- *  6) 마지막으로 **실제 비트겟 API** 캔들로 3종목을 점수화해 값이 유한·정상 범위인지
+ *  5) 유니버스(대형 메이저·스테이블 제외 · 거래대금 하한 없음) · 필터 · 정렬 · 원클릭 주문용 시그널 변환
+ *  6) 🐋 수상한 거래 보너스 결합(차트 점수 / 보너스 분리) 검증
+ *  7) 마지막으로 실제 비트겟 API 캔들로 3종목을 점수화해 값이 유한·정상 범위인지
  */
 import type { Candle, Contract, Ticker } from '../src/engine/types';
 import {
+  applySuspiciousFlow,
+  isSurgeExcluded,
   matchSurgeFilter,
+  normalizeSurgeBase,
   plainPrice,
   rankSurgePicks,
   scoreSurge,
@@ -20,11 +24,14 @@ import {
   surgeUniverse,
   swingLowIndexes,
   SURGE_FILTERS,
+  SURGE_MAJOR_BASES,
   SURGE_MAX_SCORE,
-  SURGE_MIN_VOLUME,
+  SURGE_MAX_TOTAL,
   SURGE_REQ_META,
+  SURGE_THIN_VOLUME,
   type SurgePick,
 } from '../src/engine/surge';
+import { scoreSuspiciousFlow, SUSPICIOUS_FLAG_SCORE, SUSPICIOUS_MAX_BONUS } from '../src/engine/suspiciousFlow';
 import { isStockSymbol } from '../src/engine/universe';
 import { recommendLeverage } from '../src/lib/profile';
 import { fetchCandles, fetchContracts, fetchTickers } from '../src/api/bitget';
@@ -368,25 +375,60 @@ check('스윙 저점 탐지: V자 바닥은 저점 1~2개', vLow.length >= 1 && 
 const contracts: Contract[] = [
   { symbol: 'BTCUSDT', base: 'BTC', asset: 'crypto', isRwa: false },
   { symbol: 'ETHUSDT', base: 'ETH', asset: 'crypto', isRwa: false },
+  { symbol: 'SOLUSDT', base: 'SOL', asset: 'crypto', isRwa: false },
+  { symbol: '1000PEPEUSDT', base: '1000PEPE', asset: 'crypto', isRwa: false },
+  { symbol: 'WIFUSDT', base: 'WIF', asset: 'crypto', isRwa: false },
   { symbol: 'DUSTUSDT', base: 'DUST', asset: 'crypto', isRwa: false },
+  { symbol: 'USDCUSDT', base: 'USDC', asset: 'crypto', isRwa: false },
   { symbol: 'TSLAUSDT', base: 'TSLA', asset: 'stock', isRwa: true },
   { symbol: 'XAUTUSDT', base: 'XAUT', asset: 'fx', isRwa: true },
 ];
 const tickers: Ticker[] = [
   tickerOf(100, { symbol: 'BTCUSDT', quoteVolume: 900_000_000 }),
   tickerOf(50, { symbol: 'ETHUSDT', quoteVolume: 300_000_000 }),
-  tickerOf(1, { symbol: 'DUSTUSDT', quoteVolume: SURGE_MIN_VOLUME - 1 }),
+  tickerOf(3, { symbol: 'SOLUSDT', quoteVolume: 200_000_000 }),
+  tickerOf(0.00001, { symbol: '1000PEPEUSDT', quoteVolume: 120_000_000 }),
+  tickerOf(0.42, { symbol: 'WIFUSDT', quoteVolume: 3_000_000 }),
+  tickerOf(1, { symbol: 'DUSTUSDT', quoteVolume: SURGE_THIN_VOLUME - 1 }),
+  tickerOf(1, { symbol: 'USDCUSDT', quoteVolume: 90_000_000 }),
   tickerOf(200, { symbol: 'TSLAUSDT', quoteVolume: 500_000_000 }),
   tickerOf(2000, { symbol: 'XAUTUSDT', quoteVolume: 500_000_000 }),
 ];
 const universe = surgeUniverse(contracts, tickers);
-check('유니버스: 주식선물·FX 제외', universe.rows.map((r) => r.symbol).join(',') === 'BTCUSDT,ETHUSDT', universe.rows.map((r) => r.symbol).join(','));
-check('유니버스: 거래대금 미달 제외', !universe.rows.some((r) => r.symbol === 'DUSTUSDT'));
-check('유니버스: 코인 전체 개수는 따로 보고', universe.coinCount === 3 && universe.eligible === 2, `coin ${universe.coinCount} / eligible ${universe.eligible}`);
+check(
+  '유니버스: 대형 메이저(BTC·ETH·SOL·1000PEPE)·스테이블·주식·FX 제외',
+  universe.rows.map((r) => r.symbol).join(',') === 'WIFUSDT,DUSTUSDT',
+  universe.rows.map((r) => r.symbol).join(','),
+);
+check(
+  '유니버스: 거래대금 하한 없음(저시총·밈코인 포함)',
+  universe.rows.some((r) => r.symbol === 'DUSTUSDT') && universe.rows.some((r) => r.symbol === 'WIFUSDT'),
+  `${universe.rows.length}종`,
+);
+check(
+  '유니버스: 종목 수·제외 수를 따로 보고',
+  universe.majorExcluded === 4 && universe.stableExcluded === 1 && universe.eligible === 2 && universe.coinCount === 7,
+  `coin ${universe.coinCount} / eligible ${universe.eligible} / 메이저 ${universe.majorExcluded} / 스테이불 ${universe.stableExcluded}`,
+);
 check('유니버스: 거래대금 내림차순', universe.rows[0].ticker.quoteVolume >= universe.rows[1].ticker.quoteVolume);
-check('유니버스: 기준 거래대금 상수', SURGE_MIN_VOLUME === 500_000);
+check('유니버스: 쌀 거래대금 종목 수도 따로 센다(얇음 경고용)', universe.thinCount === 1, `${universe.thinCount}종`);
+check(
+  '유니버스: 1000 접두사도 같은 코인으로 본다(1000PEPE → PEPE 제외)',
+  normalizeSurgeBase('1000PEPE') === 'PEPE' && isSurgeExcluded('1000PEPEUSDT'),
+);
+check(
+  '유니버스: 메이저 목록에 사용자 지정 15종 포함',
+  ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'ADA', 'DOGE', 'TRX', 'AVAX', 'TON', 'SUI', 'LTC', 'BCH', 'LINK', 'DOT'].every((b) =>
+    SURGE_MAJOR_BASES.has(b),
+  ),
+);
+check('유니버스: 알트·밈코인은 제외되지 않는다', !isSurgeExcluded('WIF') && !isSurgeExcluded('BONK') && !isSurgeExcluded('MOODENG'));
 
-check('필터: 5종(전체·스윕·RSI·매집·숏)', SURGE_FILTERS.map((f) => f.key).join(',') === 'all,sweep,divergence,absorption,short', SURGE_FILTERS.map((f) => f.label).join(' | '));
+check(
+  '필터: 6종(전체·스윕·RSI·매집·숏·🐋 수상한 거래)',
+  SURGE_FILTERS.map((f) => f.key).join(',') === 'all,sweep,divergence,absorption,short,suspicious',
+  SURGE_FILTERS.map((f) => f.label).join(' | '),
+);
 check('필터: 전체는 항상 통과', matchSurgeFilter(bottom, 'all') && matchSurgeFilter(chase, 'all'));
 check('필터: 스윕 = ② Pass 만', matchSurgeFilter(bottom, 'sweep') === (reqOf(bottom, 'liquiditySweep').state === 'pass'));
 check('필터: RSI = ③ Pass 만', matchSurgeFilter(bottom, 'divergence') === (reqOf(bottom, 'rsiReversal').state === 'pass'));
@@ -413,6 +455,93 @@ check('복사 문구: 콤마 없는 가격 3종', ![lines.entry, lines.target, l
 check('복사 문구: 종목·점수·손익비 포함', lines.text.includes('TEST') && lines.text.includes(`${bottom.score}점`) && lines.text.includes('1 :'));
 check('가격 표기: 0.00001234 도 지수 표기 없이', plainPrice(0.00001234, 8) === '0.00001234', plainPrice(0.00001234, 8));
 
+/* ------------------------------------------------------------------ *
+ * 9-2) 🐋 수상한 거래 결합 — 차트 점수 / 보너스 분리
+ * ------------------------------------------------------------------ */
+
+check('🐋 필터: 수상한 거래 포착 종목만', matchSurgeFilter(bottom, 'suspicious') === bottom.hasSuspicious && !bottom.hasSuspicious);
+
+const flow = scoreSuspiciousFlow({
+  base: 'TEST',
+  symbol: 'TESTUSDT',
+  price: 1,
+  change24h: 1.2,
+  quoteVolume: 20_000_000,
+  funding8h: -0.031,
+  oiUsd: 14_000_000,
+  oiChangePct: 6.4,
+  dex: {
+    chainId: 'solana',
+    url: 'https://dexscreener.com/solana/pool',
+    pairs: 2,
+    liquidityUsd: 800_000,
+    vol5m: 40_000,
+    vol1h: 620_000,
+    vol24h: 3_400_000,
+    buys5m: 22,
+    sells5m: 4,
+    buys1h: 74,
+    sells1h: 26,
+    priceChange1h: 3.4,
+    priceUsd: 1,
+  },
+  boost: { chainId: 'solana', url: 'https://dexscreener.com/solana/pool', totalAmount: 500, amount1h: 50 },
+  domestic: { krw: 1500, volumeKrw24h: 3_000_000_000, change24h: 4 },
+  usdKrw: 1450,
+  trendingRank: 3,
+  whale: {
+    windowMs: 8 * 60_000,
+    trades: 100,
+    buyUsd: 320_000,
+    sellUsd: 90_000,
+    largeThreshold: 4_000,
+    largeBuys: 12,
+    largeSells: 2,
+    largeBuyUsd: 186_000,
+    largeSellUsd: 21_000,
+    buyStreak: 5,
+    medianUsd: 600,
+  },
+});
+check('🐋 점수: 근거 6종 이상 포착', flow.signals.length >= 6, flow.signals.map((s) => `${s.emoji}${s.id}(+${s.points})`).join(' '));
+check('🐋 점수: 0~100 · 보너스 0~15', flow.score > 0 && flow.score <= 100 && flow.bonus > 0 && flow.bonus <= SUSPICIOUS_MAX_BONUS, `${flow.score}점 → 보너스 +${flow.bonus}`);
+check('🐋 점수: 기준 초과면 포착 플래그', flow.hasSuspicious && flow.score >= SUSPICIOUS_FLAG_SCORE);
+check(
+  '🐋 근거: 라벨·수치·상세·출처·링크가 모두 채워진다',
+  flow.signals.every((s) => s.label.length > 3 && s.detail.length > 8 && s.source.length > 2 && !!s.url && s.points > 0),
+  flow.signals.map((s) => s.label).join(' | '),
+);
+check(
+  '🐋 근거: DEX 매수 우위 수치 표기',
+  flow.signals.some((s) => s.id === 'dexBuy' && /매수 74%/.test(s.label)),
+  flow.signals.find((s) => s.id === 'dexBuy')?.label,
+);
+check('🐋 근거: 고래 테이커 매수 쏠림 표기', flow.signals.some((s) => s.id === 'whaleTaker' && /고래 테이커 매수/.test(s.label)));
+check('🐋 근거: OI 축적 · 펀딩 · 빗썸 · 트렌딩 포함', ['oiAccum', 'fundingDeep', 'krPremium', 'trending'].every((id) => flow.signals.some((s) => s.id === id)));
+check('🐋 근거: 상세에 실제 수치(DEX 건수·거래량) 포함', /1H 매수 74건/.test(flow.signals.find((s) => s.id === 'dexBuy')?.detail ?? ''));
+check('🐋 헤드라인: 점수 높은 근거 2개', flow.headline.split(' · ').length === 2, flow.headline);
+
+const merged = applySuspiciousFlow(bottom, flow);
+check('🐋 결합: 차트 점수는 그대로', merged.chartScore === bottom.chartScore, `${merged.chartScore}점`);
+check('🐋 결합: 총점 = 차트 + 보너스', merged.score === Math.min(SURGE_MAX_TOTAL, merged.chartScore + merged.suspiciousBonus), `${merged.chartScore} + ${merged.suspiciousBonus} = ${merged.score}`);
+check('🐋 결합: 근거·플래그 전달', merged.suspiciousSignals.length === flow.signals.length && merged.hasSuspicious === flow.hasSuspicious);
+check('🐋 결합: 원본 pick 은 변하지 않는다', bottom.suspiciousSignals.length === 0 && bottom.score === bottom.chartScore);
+check('🐋 결합: 복사 문구에 근거 요약 포함', /🐋 수상한 거래/.test(surgePlanLines(merged).text), surgePlanLines(merged).text.replace(/\n/g, ' / '));
+check('🐋 총점 상한 = 100 + 15', SURGE_MAX_TOTAL === 115 && SURGE_MAX_SCORE === 100);
+
+const emptyFlow = scoreSuspiciousFlow({
+  base: 'TEST',
+  symbol: 'TESTUSDT',
+  price: 1,
+  change24h: 0.2,
+  quoteVolume: 5_000_000,
+  funding8h: 0.01,
+  oiUsd: 200_000,
+});
+check('🐋 데이터 없음: 근거 0 · 보너스 0 · 포착 아님', emptyFlow.signals.length === 0 && emptyFlow.bonus === 0 && !emptyFlow.hasSuspicious, `${emptyFlow.score}점`);
+check('🐋 데이터 없음: 총점에 가짜 보너스를 더하지 않는다', applySuspiciousFlow(bottom, emptyFlow).score === bottom.chartScore);
+check('🐋 데이터 없음(null): 그대로 차트 점수', applySuspiciousFlow(bottom, null).score === bottom.chartScore);
+
 function midPickOf(): SurgePick {
   return pickOf(midBars())!;
 }
@@ -434,7 +563,17 @@ async function live() {
     `${liveTickers.length}개 티커`,
   );
   const u = surgeUniverse(liveContracts, liveTickers);
-  check('라이브: 코인 선물 유니버스 구성', u.rows.length > 50, `${u.coinCount}개 코인 중 ${u.eligible}개(거래대금 ${SURGE_MIN_VOLUME.toLocaleString('en-US')} 이상)`);
+  check('라이브: 코인 선물 유니버스 구성', u.rows.length > 50, `${u.coinCount}개 코인 중 ${u.eligible}개(대형 메이저 ${u.majorExcluded}·스테이불 ${u.stableExcluded} 제외 · 얇은 거래대금 ${u.thinCount})`);
+  check(
+    '라이브: 대형 메이저가 후보 목록에 하나도 없다',
+    u.rows.every((r) => !isSurgeExcluded(r.symbol)),
+    u.rows.filter((r) => isSurgeExcluded(r.symbol)).map((r) => r.symbol).slice(0, 5).join(','),
+  );
+  check(
+    '라이브: 저시총·밈코인까지 포함(거래대금 $1M 미만 종목 존재)',
+    u.rows.some((r) => r.ticker.quoteVolume < SURGE_THIN_VOLUME),
+    `얇은 거래대금 ${u.thinCount}종 / 전체 ${u.rows.length}종`,
+  );
   const btc = await fetchCandles('BTCUSDT', '1H', 200);
   const samples = u.rows.slice(0, 3);
   for (const row of samples) {

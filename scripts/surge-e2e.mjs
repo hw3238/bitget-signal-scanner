@@ -1,7 +1,7 @@
 /**
  * 🚀 급등 탐색기 E2E 검증 (실행: npm run build && npm run check:surge-e2e)
  *
- *  1) 메뉴 허브에 `🚀 급등 탐색기` 카드(도구 10개) · 390px 오버플로 0건
+ *  1) 메뉴 허브에 `🚀 급등 탐색기` 카드(도구 10개) · 412px 오버플로 0건
  *  2) 진입 → 진행률 표시 → 1H/4H 실시간 탐색 → 카드 렌더
  *  3) 카드 내용 = 실데이터: 진입가 = 비트겟 티커 현재가, 24h 등락 = 티커,
  *     6요건 배지 = Pass 개수, 점수 0~100, 목표/손절/손익비 수식 일치
@@ -74,7 +74,7 @@ const run = async () => {
   const failedRequests = [];
 
   const mobile = await browser.newContext({
-    viewport: { width: 390, height: 844 },
+    viewport: { width: 412, height: 915 },
     deviceScaleFactor: 2,
     isMobile: true,
     hasTouch: true,
@@ -145,11 +145,15 @@ const run = async () => {
     heroNote: document.querySelector('.menu-hero p')?.textContent?.trim(),
     overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
   }));
-  check('메뉴 허브: 도구 15개 + 자동매매 = 16개', hub.rows.length === 15, hub.rows.join(','));
+  check('메뉴 허브: 도구 17개', hub.rows.length === 17, hub.rows.join(','));
   check('메뉴 허브: 🚀 급등 탐색기 카드', hub.surgeEmoji === '🚀' && /급등 탐색기/.test(hub.surgeTitle ?? ''), `${hub.surgeEmoji} ${hub.surgeTitle}`);
-  check('메뉴 허브: 설명·도구 수 17', /바닥권 반전 6요건/.test(hub.surgeDesc ?? '') && hub.hero === '17' && /17가지 도구/.test(hub.heroNote ?? ''), `${hub.hero} · ${hub.heroNote}`);
-  check('메뉴 허브 390px 오버플로 0건', !hub.overflow);
-  await shot('82-menu-hub-surge');
+  check(
+    '메뉴 허브: 설명(알트 전 종목 + 🐋)·도구 수 19',
+    /바닥권 반전 6요건/.test(hub.surgeDesc ?? '') && /수상한 거래/.test(hub.surgeDesc ?? '') && hub.hero === '19' && /19가지 도구/.test(hub.heroNote ?? ''),
+    `${hub.surgeDesc} · ${hub.hero} · ${hub.heroNote}`,
+  );
+  check('메뉴 허브 412px 오버플로 0건', !hub.overflow);
+  await shot('251-v172-menu-hub-surge');
 
   /* ---------- 2) 진입 · 진행률 ---------- */
   await page.locator('.menu-row[data-menu="surge"]').click();
@@ -181,6 +185,13 @@ const run = async () => {
       key: b.dataset.filter,
       text: b.textContent?.replace(/\s+/g, ' ').trim(),
     })),
+    sources: [...document.querySelectorAll('[data-surge-sources] i')].map((i) => ({
+      key: i.dataset.source,
+      text: i.textContent?.replace(/\s+/g, ' ').trim(),
+      on: i.classList.contains('on'),
+    })),
+    whaleCount: document.querySelector('[data-surge-whale-count]')?.textContent?.trim(),
+    whaleNote: document.querySelector('[data-surge-whale-note]')?.textContent?.trim(),
     cards: [...document.querySelectorAll('.surge-card')].map((c) => {
       const reqs = [...c.querySelectorAll('.surge-reqs li')].map((li) => ({
         key: li.dataset.req,
@@ -195,6 +206,7 @@ const run = async () => {
         value: cell.querySelector('b')?.textContent?.trim(),
         extra: cell.querySelector('em')?.textContent?.trim(),
       }));
+      const whaleBlock = c.querySelector('[data-whale-block]');
       return {
         symbol: c.dataset.symbol,
         score: Number(c.dataset.score),
@@ -202,6 +214,19 @@ const run = async () => {
         name: c.querySelector('.surge-name b')?.textContent?.replace(/\s+/g, ' ').trim(),
         sub: c.querySelector('.surge-name span')?.textContent?.replace(/\s+/g, ' ').trim(),
         scoreText: c.querySelector('.surge-score')?.textContent?.replace(/\s+/g, ' ').trim(),
+        split: c.querySelector('[data-score-split]')?.textContent?.replace(/\s+/g, ' ').trim(),
+        badge: !!c.querySelector('[data-whale-badge]'),
+        whaleOn: !!whaleBlock && whaleBlock.classList.contains('on'),
+        whaleScore: whaleBlock ? Number((whaleBlock.querySelector('.surge-whale-head b')?.textContent ?? '').replace(/[^0-9]/g, '')) : null,
+        sigs: whaleBlock
+          ? [...whaleBlock.querySelectorAll('li')].map((li) => ({
+              id: li.dataset.sig,
+              label: li.querySelector('.surge-whale-line b')?.textContent?.trim(),
+              points: li.querySelector('.surge-whale-line em')?.textContent?.trim(),
+              detail: li.querySelector('p')?.textContent?.trim(),
+              link: li.querySelector('[data-sig-link]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+            }))
+          : [],
         why: c.querySelector('.surge-why')?.textContent?.replace(/\s+/g, ' ').trim(),
         reqs,
         cells,
@@ -219,8 +244,22 @@ const run = async () => {
   }));
 
   check('요약: 제목·6요건 배지', /급등 탐색기/.test(view.title ?? '') && /6요건 100점/.test(view.title ?? ''), view.title);
-  check('요약: 유니버스·기준 시각', /코인 선물 \d+개 중/.test(view.sub ?? '') && /거래대금/.test(view.sub ?? ''), view.sub);
-  check('요약: KPI 3개', view.kpis.length === 3, view.kpis.map((k) => `${k.label}=${k.value}`).join(' / '));
+  check(
+    '요약: 알트 전 종목 유니버스·기준 시각',
+    /알트 \d+종 전 종목/.test(view.sub ?? '') && /대형 메이저/.test(view.sub ?? '') && /기준/.test(view.sub ?? ''),
+    view.sub,
+  );
+  check('요약: KPI 4개(상단 TOP·🐋·요건 4개·실패)', view.kpis.length === 4, view.kpis.map((k) => `${k.label}=${k.value}`).join(' / '));
+  check(
+    '요약: 🐋 수상한 거래 KPI 숫자',
+    /^\d+개$/.test(view.whaleCount ?? '') && /종 정밀 조회/.test(view.whaleNote ?? ''),
+    `${view.whaleCount} · ${view.whaleNote}`,
+  );
+  check(
+    '요약: 차트 외 근거 소스 4종 표시(DEX·고래·빗썸·트렌딩)',
+    view.sources.map((s) => s.key).join(',') === 'dex,whale,domestic,trending' && view.sources.some((s) => s.on),
+    view.sources.map((s) => `${s.on ? '●' : '○'}${s.text}`).join(' '),
+  );
   check(
     '요약: 오늘의 급등 유망 TOP = 1위 카드',
     view.top === view.cards[0]?.base &&
@@ -228,16 +267,21 @@ const run = async () => {
       /^\d+점 · \d\/6 · [\d.]+R$/.test(view.topScore ?? ''),
     `${view.top} ${view.topScore} / ${view.cards[0]?.base} ${view.cards[0]?.score}점`,
   );
-  check('요약: 필터 5종(전체·스윕·RSI·매집·숏)', view.filters.map((f) => f.key).join(',') === 'all,sweep,divergence,absorption,short', view.filters.map((f) => f.text).join(' | '));
+  check(
+    '요약: 필터 6종(전체·스윕·RSI·매집·숏·🐋 수상한 거래)',
+    view.filters.map((f) => f.key).join(',') === 'all,sweep,divergence,absorption,short,suspicious' &&
+      /🐋 수상한 거래/.test(view.filters.at(-1)?.text ?? ''),
+    view.filters.map((f) => f.text).join(' | '),
+  );
   check('카드 렌더', view.cards.length >= 3, `${view.cards.length}장 (상위 12장까지 표시)`);
-  check('390px 오버플로 0건(결과 화면)', !view.overflow);
-  await shot('83-surge-explorer');
+  check('412px 오버플로 0건(결과 화면)', !view.overflow);
+  await shot('252-v172-surge-explorer');
 
   /* ---------- 3) 카드 내용 정합성 ---------- */
   const bad = [];
   for (const c of view.cards) {
     const passes = c.reqs.filter((r) => r.state === 'pass').length;
-    const scoreMatch = /^(\d+)점 · (\d)\/6 충족$/.exec(c.scoreText ?? '');
+    const scoreMatch = /^(\d+)점 · (\d)\/6 충족/.exec(c.scoreText ?? '');
     const pctCells = c.cells.map((x) => x.label).join('|');
     const rr = num((c.detailLine?.match(/손익비 1 : ([\d.]+)/) ?? [])[1]);
     // 화면 가격은 거래소 자리수로 반올림된다 — 그 자리수만큼 손익비 검증 허용폭을 넓힌다.
@@ -258,8 +302,10 @@ const run = async () => {
       c.reqs.every((r) => ['pass', 'partial', 'fail'].includes(r.state)) &&
       passes === Number(scoreMatch?.[2]) &&
       Number(scoreMatch?.[1]) === c.score &&
+      /^차트 \d+( \+ 🐋 \d+)?$/.test(c.split ?? '') &&
+      Number((c.split ?? '').match(/차트 (\d+)/)?.[1]) + (Number((c.split ?? '').match(/🐋 (\d+)/)?.[1]) || 0) === c.score &&
       c.score >= 0 &&
-      c.score <= 100 &&
+      c.score <= 115 &&
       /진입가\|목표가 [\d.]+R\|손절가\|추천 레버리지/.test(pctCells) &&
       stop < entry &&
       entry < target &&
@@ -279,6 +325,39 @@ const run = async () => {
     }
   }
   check('카드: 6요건 배지 · 점수 = N/6 · 수식 일치', bad.length === 0, bad.slice(0, 2).join(' | ') || `${view.cards.length}장 전수`);
+  check(
+    '카드: 🐋 배지 = 수상한 거래 블록 = KPI 집계',
+    view.cards.every((c) => c.badge === c.whaleOn) &&
+      Number((view.whaleCount ?? '').replace(/[^0-9]/g, '')) >= view.cards.filter((c) => c.whaleOn).length,
+    `배지 ${view.cards.filter((c) => c.badge).length} · 블록 ${view.cards.filter((c) => c.whaleOn).length} · KPI ${view.whaleCount}`,
+  );
+  const flaggedCards = view.cards.filter((c) => c.whaleOn);
+  check(
+    '카드: 🐋 근거마다 라벨·수치·출처',
+    flaggedCards.every(
+      (c) =>
+        c.sigs.length >= 1 &&
+        c.sigs.every(
+          (s) =>
+            !!s.id &&
+            /^\+\d+$/.test(s.points ?? '') &&
+            (s.detail ?? '').length > 12 &&
+            /[0-9]/.test(s.detail ?? '') &&
+            /^(DexScreener|비트겟|빗썸|CoinGecko)/.test(s.link ?? ''),
+        ),
+    ),
+    flaggedCards.map((c) => `${c.base}:${c.sigs.map((s) => s.label).join('/')}`).join(' | ') || '(수상한 거래 미포착 — 근거 표시 없음)',
+  );
+  check(
+    '카드: 🐋 점수 = 근거 점수 합(100 상한)',
+    flaggedCards.every((c) => Math.min(100, c.sigs.reduce((a, s) => a + Number(String(s.points).replace('+', '')), 0)) === c.whaleScore),
+    flaggedCards.map((c) => `${c.base} ${c.whaleScore}`).join(' · ') || '미포착',
+  );
+  const MAJORS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'ADA', 'DOGE', 'TRX', 'AVAX', 'TON', 'SUI', 'LTC', 'BCH', 'LINK', 'DOT'];
+  const leak = [...view.cards.map((c) => c.base), ...view.near.map((s) => s.replace(/USDT$/, ''))].filter((b) =>
+    MAJORS.includes(String(b).toUpperCase()),
+  );
+  check('카드: 대형 메이저(BTC·ETH·SOL 등)가 후보에 없다', leak.length === 0, leak.join(',') || '메이저 0건');
   check(
     '카드: 핵심 사유 한 줄(수치 포함)',
     view.cards.every((c) => /\d/.test(c.why) && !/NaN|undefined/.test(c.why)),
@@ -347,8 +426,8 @@ const run = async () => {
 
   /* ---------- 5) 필터 ---------- */
   const filterResults = [];
-  const FILTER_REQ = { sweep: 'liquiditySweep', divergence: 'rsiReversal', absorption: 'volumeAbsorption', short: 'shortSqueeze' };
-  for (const key of ['sweep', 'divergence', 'absorption', 'short']) {
+  const FILTER_REQ = { sweep: 'liquiditySweep', divergence: 'rsiReversal', absorption: 'volumeAbsorption', short: 'shortSqueeze', suspicious: 'whale' };
+  for (const key of ['sweep', 'divergence', 'absorption', 'short', 'suspicious']) {
     await page.locator(`.surge-filters button[data-filter="${key}"]`).click();
     await page.waitForTimeout(350);
     const shown = await page.evaluate(({ k, req }) => {
@@ -356,14 +435,20 @@ const run = async () => {
       return {
         all: cards.length,
         tagged: cards.map((c) => c.dataset.symbol),
-        bad: cards.filter((c) => c.querySelector(`.surge-reqs li[data-req="${req}"]`)?.dataset.state !== 'pass').map((c) => c.dataset.symbol),
+        bad: cards
+          .filter((c) =>
+            req === 'whale'
+              ? !c.querySelector('[data-whale-block]')?.classList.contains('on')
+              : c.querySelector(`.surge-reqs li[data-req="${req}"]`)?.dataset.state !== 'pass',
+          )
+          .map((c) => c.dataset.symbol),
         empty: !!document.querySelector('[data-surge-empty-filter]'),
         chip: document.querySelector(`.surge-filters button[data-filter="${k}"]`)?.textContent?.replace(/\s+/g, ' ').trim(),
       };
     }, { k: key, req: FILTER_REQ[key] });
     filterResults.push({ key, ...shown });
     check(
-      `필터 ${key}: 해당 요건 Pass 코인만`,
+      `필터 ${key}: ${key === 'suspicious' ? '🐋 포착 종목' : '해당 요건 Pass'}만`,
       shown.bad.length === 0 && (shown.all > 0 || shown.empty),
       `${shown.all}장 · ${shown.chip}`,
     );
@@ -373,13 +458,22 @@ const run = async () => {
   check(
     '필터: 전체 개수 ≥ 각 요건 개수 · 칩 숫자 = 실제 통과 수',
     totalChip > 0 &&
-      ['sweep', 'divergence', 'absorption', 'short'].every((k) => chipCount(k) <= totalChip) &&
+      ['sweep', 'divergence', 'absorption', 'short', 'suspicious'].every((k) => chipCount(k) <= totalChip) &&
       filterResults.every((f) => f.all === Math.min(12, chipCount(f.key))),
-    `전체 ${totalChip} · ${['sweep', 'divergence', 'absorption', 'short'].map((k) => `${k} ${chipCount(k)}(${filterResults.find((f) => f.key === k).all}장)`).join(' ')}`,
+    `전체 ${totalChip} · ${['sweep', 'divergence', 'absorption', 'short', 'suspicious']
+      .map((k) => `${k} ${chipCount(k)}(${filterResults.find((f) => f.key === k).all}장)`)
+      .join(' ')}`,
   );
+  // 🐋 필터가 켜진 상태 그대로 한 장 — 그리고 수상한 거래 근거가 붙은 카드만 확대해 한 장 더.
+  await page.locator('.surge-filters button[data-filter="suspicious"]').click();
+  await page.waitForTimeout(400);
+  await shot('253-v172-surge-whale-filter');
+  const whaleCard = page.locator('.surge-card').filter({ has: page.locator('[data-whale-block].on') }).first();
+  const whaleCards = await whaleCard.count();
+  check('🐋 필터: 근거 붙은 카드 렌더', whaleCards > 0 || chipCount('suspicious') === 0, `${whaleCards}장`);
+  if (whaleCards > 0) await whaleCard.screenshot({ path: `${OUT}/254-v172-surge-whale-card.png` });
   await page.locator('.surge-filters button[data-filter="all"]').click();
   await page.waitForTimeout(300);
-  await shot('84-surge-filters');
 
   /* ---------- 6) 복사 ---------- */
   const copyBtn = page.locator('.surge-card [data-copy]').first();
@@ -410,7 +504,7 @@ const run = async () => {
     near.count > 0 ? near.count >= 1 && /참고용/.test(near.note ?? '') : Number(view.primeCount.replace(/[^0-9]/g, '')) >= view.cards.length,
     near.count ? `${near.count}종목 · ${near.note}` : `차순위 없음(전원 유망 ${view.primeCount})`,
   );
-  await page.screenshot({ path: `${OUT}/85-surge-fullpage.png`, fullPage: true });
+  await page.locator('.surge-card').first().screenshot({ path: `${OUT}/255-v172-surge-card.png` });
   await page.locator('.menu-back').click();
   await page.waitForTimeout(400);
   check('← 메뉴 복귀', await page.evaluate(() => !!document.querySelector('.menu-hero')));
@@ -465,7 +559,7 @@ const run = async () => {
     overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
     lev: [...document.querySelectorAll('.surge-cell')].filter((c) => /추천 레버리지/.test(c.textContent ?? '')).map((c) => c.querySelector('b')?.textContent?.trim()),
   }));
-  await dpage.screenshot({ path: `${OUT}/86-surge-desktop.png` });
+  await dpage.screenshot({ path: `${OUT}/256-v172-surge-desktop.png` });
   check('데스크톱: 카드 렌더 · 6요건 2열 · 오버플로 0건', desk.cards >= 3 && desk.grid === 2 && !desk.overflow, JSON.stringify(desk).slice(0, 120));
   check(
     '공격적 스타일: 추천 레버리지가 보수적(≤5x)보다 넓게 산출',

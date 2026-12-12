@@ -1,7 +1,7 @@
 {
-  "versionCode": 24,
-  "versionName": "1.7.1",
+  "versionCode": 25,
+  "versionName": "1.7.2",
   "apk": "https://github.com/hw3238/bitget-signal-scanner/releases/latest/download/bitget-crt-scanner.apk",
   "web": "https://hw3238.github.io/bitget-signal-scanner/",
-  "notes": "v1.7.1 — 통합계정(UTA)에서 반익절 뒤 본절 스탑로스가 옮겨지지 않던 문제 수정: v3 전략 주문 API(unfilled/modify/place/cancel-strategy-order) 지원 · 실패 시 다음 주기 최대 4회 재시도"
+  "notes": "v1.7.2 — 급등 탐색기: 대형 메이저(BTC·ETH·SOL 등) 제외 · 비트겟 알트 전 종목(저시총·밈코인 포함) 추적 + 🐋 수상한 거래(온체인 DEX 수급 · 고래 테이커 매수 · OI 축적 · 빗썸 김프/거래대금 · CoinGecko 트렌딩)를 실제 공개 데이터 근거로 카드에 표시하고 점수에 반영"
 }

@@ -1,7 +1,7 @@
 {
   "name": "bitget-signal-scanner",
   "private": true,
-  "version": "1.7.1",
+  "version": "1.7.2",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
@@ -38,7 +38,8 @@
     "binance-e2e": "node scripts/binance-e2e.mjs",
     "live-innovations": "node scripts/live-innovations-check.mjs",
     "theme-shots": "node scripts/theme-shots.mjs",
-    "check:intel": "esbuild scripts/intel-check.ts --bundle --platform=node --format=esm --outfile=.tmp/intel-check.mjs --log-level=error && node .tmp/intel-check.mjs"
+    "check:intel": "esbuild scripts/intel-check.ts --bundle --platform=node --format=esm --outfile=.tmp/intel-check.mjs --log-level=error && node .tmp/intel-check.mjs",
+    "check:suspicious": "esbuild scripts/suspicious-check.ts --bundle --platform=node --format=esm --outfile=.tmp/suspicious-check.mjs --log-level=error && node .tmp/suspicious-check.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.3",

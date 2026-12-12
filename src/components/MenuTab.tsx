@@ -146,10 +146,10 @@ const GROUPS: Array<{ key: Exclude<CategoryKey, 'all'>; title: string; items: Me
         key: 'surge',
         emoji: '🚀',
         title: '급등 탐색기',
-        desc: '진짜 바닥권 반전 6요건 점수로 바닥 매집 코인 탐지',
-        tag: '바닥 반전 · 100점',
+        desc: '알트 전 종목 바닥권 반전 6요건 + 🐋 수상한 거래(온체인·고래·빗썸) 점수',
+        tag: '알트 전 종목 · 100+15점',
         hot: true,
-        keywords: '바닥 반전 급등 매집 다이버전스 스윕',
+        keywords: '바닥 반전 급등 매집 다이버전스 스윕 수상한 거래 고래 온체인 덱스 빗썸 김프',
       },
       {
         key: 'peakShort',
