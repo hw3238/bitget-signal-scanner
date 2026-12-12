@@ -1,10 +1,10 @@
 {
- "generatedAt": "2026-12-11T08:18:15.537Z",
- "count": 267,
+ "generatedAt": "2026-12-12T02:34:55.518Z",
+ "count": 269,
  "sources": {
-  "okx": 6,
+  "okx": 1,
   "binance": 1,
-  "coincap": 1
+  "coincap": 0
  },
  "icons": {
   "0G": "0G.png",
@@ -268,10 +268,12 @@
   "XVG": "XVG.png",
   "YB": "YB.png",
   "ZAMA": "ZAMA.png",
+  "ZBT": "ZBT.png",
   "ZEC": "ZEC.png",
   "ZEN": "ZEN.png",
   "ZETA": "ZETA.png",
   "ZK": "ZK.png",
+  "ZKC": "ZKC.png",
   "ZORA": "ZORA.png",
   "ZRO": "ZRO.png"
  }
