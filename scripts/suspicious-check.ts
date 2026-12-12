@@ -190,6 +190,10 @@ const probes = probeCandidates(rows, {
 check('후보: 글로벌 목록 종목은 무조건 포함', ['AUSDT', 'CUSDT', 'DUSDT'].every((s) => probes.includes(s)), probes.join(','));
 check('후보: limit 준수', probeCandidates(rows, { boosted: new Set(), trending: new Map(), domesticHot: new Set(), limit: 2 }).length === 2);
 check(
+  '후보: 차트 상위 후보도 포함(카드 위쪽부터 수급 근거를 채운다)',
+  probeCandidates(rows, { boosted: new Set(), trending: new Map(), domesticHot: new Set(), topChart: ['DUSDT'], limit: 4 })[0] === 'DUSDT',
+);
+check(
   '후보: 이상 신호 큰 종목이 남은 자리를 채운다',
   probeCandidates(rows, { boosted: new Set(), trending: new Map(), domesticHot: new Set(), limit: 2 })[0] === 'BUSDT',
   probeCandidates(rows, { boosted: new Set(), trending: new Map(), domesticHot: new Set(), limit: 2 }).join(','),

@@ -269,6 +269,8 @@ export function SurgeExplorer({ exchange, state, account, autoTrade }: Props) {
           boosted: new Set(ctx.boosts.keys()),
           trending: ctx.trending,
           domesticHot,
+          // 화면에 먼저 보이는 카드(차트 상위)부터 수급 근거를 채운다.
+          topChart: rankSurgePicks(list).slice(0, CONFIRM_TOP).map((p) => p.symbol),
           limit: PROBE_LIMIT,
         });
         setProgress({ done: 0, total: probes.length });
@@ -328,7 +330,7 @@ export function SurgeExplorer({ exchange, state, account, autoTrade }: Props) {
               const i = list.findIndex((p) => p.symbol === symbol);
               if (i >= 0) list[i] = merged;
             } else {
-              // 차트 점수가 목록에 없던 종목(140봉 미만)이라도 수상한 거래가 잡히면 후보에 올린다.
+              // 140봉이 없어 차트 점수가 없던 종목 — 캔들·플랜이 없으면 카드가 성립하지 않으므로 여기까지 오지 않는다.
               list.push(merged);
             }
           }

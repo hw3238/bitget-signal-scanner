@@ -513,6 +513,8 @@ export function probeCandidates(
     boosted: Set<string>;
     trending: Map<string, number>;
     domesticHot: Set<string>;
+    /** 차트 점수 상위 후보 — 화면 위쪽 카드가 🐋 근거까지 갖추도록 먼저 조회한다. */
+    topChart?: string[];
     limit?: number;
   },
 ): string[] {
@@ -527,6 +529,8 @@ export function probeCandidates(
   for (const row of rows) {
     if (ctx.boosted.has(row.base) || ctx.trending.has(row.base) || ctx.domesticHot.has(row.base)) push(row.symbol);
   }
+  // 차트 점수 상위 후보도 포함 — 사용자가 먼저 보는 카드에는 차트 근거와 수급 근거가 함께 있어야 한다.
+  for (const symbol of ctx.topChart ?? []) push(symbol);
   const scored = rows
     .filter((row) => !seen.has(row.symbol))
     .map((row) => {
