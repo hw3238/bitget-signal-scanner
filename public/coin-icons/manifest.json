@@ -1,9 +1,9 @@
 {
- "generatedAt": "2026-12-12T02:34:55.518Z",
+ "generatedAt": "2026-12-12T02:42:50.602Z",
  "count": 269,
  "sources": {
-  "okx": 1,
-  "binance": 1,
+  "okx": 0,
+  "binance": 0,
   "coincap": 0
  },
  "icons": {
